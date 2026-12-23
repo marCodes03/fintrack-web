@@ -209,3 +209,22 @@ describe('bulk delete', () => {
     expect((await bulk(user, Array.from({ length: 501 }, (_, i) => `id-${i}`))).status).toBe(400);
   });
 });
+
+describe('edits from pages that are out of date (A1)', () => {
+  it('refuses a PUT without the client header and changes nothing', async () => {
+    const created = await post(user, expense());
+    const before = await bal(bank);
+    const res = await request(app).put(`/api/transactions/${created.body.data.id}`)
+      .set('Cookie', user.cookie).set({ 'X-Requested-With': 'fintrack' }).send({ amount: 500 });
+    expect([res.status, res.body.code]).toEqual([409, 'CLIENT_OUTDATED']);
+    expect(await bal(bank)).toBe(before);
+    expect(Number((await prisma.transaction.findUniqueOrThrow({ where: { id: created.body.data.id } })).amount)).toBe(100);
+  });
+
+  it('refuses an older client number', async () => {
+    const created = await post(user, expense());
+    const res = await request(app).put(`/api/transactions/${created.body.data.id}`)
+      .set('Cookie', user.cookie).set({ 'X-Requested-With': 'fintrack', 'X-FinTrack-Client': '1' }).send({ description: 'x' });
+    expect(res.status).toBe(409);
+  });
+});

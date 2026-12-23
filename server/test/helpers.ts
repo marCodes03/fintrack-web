@@ -3,7 +3,7 @@ import { signToken } from '../src/utils/jwt';
 import { AUTH_COOKIE } from '../src/utils/authCookie';
 
 /** Header that state-changing requests with a cookie must send (CSRF guard). */
-export const CSRF_HEADERS = { 'X-Requested-With': 'fintrack' };
+export const CSRF_HEADERS = { 'X-Requested-With': 'fintrack', 'X-FinTrack-Client': '2' };
 
 /** Empties every table except Prisma's migration history. Test database only (setup-env guards the URL). */
 export async function resetDb(): Promise<void> {

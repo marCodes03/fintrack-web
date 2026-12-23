@@ -20,7 +20,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const apiReq = req.clone({
     withCredentials: true,
-    setHeaders: { 'X-Requested-With': 'fintrack' }
+    setHeaders: { 'X-Requested-With': 'fintrack', 'X-FinTrack-Client': '2' }
   });
 
   return next(apiReq).pipe(

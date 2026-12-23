@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../prisma';
 import { mockTransactions, mockAccounts, handleDbError } from '../mockStore';
 import { requireAuth } from '../middleware/auth.middleware';
@@ -93,8 +93,14 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
+/** Pages from before the ledger can send a wrong account on edit, so an edit must say it comes from a current page. */
+function requireCurrentClient(req: Request, res: Response, next: NextFunction): void {
+  if (Number(req.headers['x-fintrack-client']) >= 2) { next(); return; }
+  res.status(409).json({ success: false, code: 'CLIENT_OUTDATED', message: 'This page is out of date. Reload it, then try again.' });
+}
+
 // PUT /api/transactions/:id
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', requireCurrentClient, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
   const userId = req.userId as string;
   const body: Record<string, unknown> = req.body ?? {};
