@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { mockAccounts, handleDbError, mockTransactions } from '../mockStore';
 import { requireAuth } from '../middleware/auth.middleware';
+import { canUseMockFallback } from '../utils/dbErrors';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,7 +16,8 @@ router.get('/', async (req: Request, res: Response) => {
       orderBy: { updatedDate: 'desc' }
     });
     res.json({ success: true, data: accounts });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to load accounts');
     const filtered = mockAccounts.filter(a => a.userId === userId);
     res.json({ success: true, data: filtered });
   }

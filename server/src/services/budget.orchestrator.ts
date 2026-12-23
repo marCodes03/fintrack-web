@@ -5,6 +5,7 @@ import {
   BudgetPlanInput
 } from '../execution/budget.execution';
 import { mockBudgetPlans } from '../mockStore';
+import { canUseMockFallback } from '../utils/dbErrors';
 
 /**
  * Layer 2: Orchestration Layer (Service).
@@ -20,6 +21,7 @@ export class BudgetOrchestrator {
       const plans = await getBudgetPlansFromDb(userId);
       return { success: true, data: plans };
     } catch (err) {
+      if (!canUseMockFallback(err)) throw err;
       console.warn('DB error on getBudgetPlans, self-annealing with mock fallback:', err);
       const plans = mockBudgetPlans.filter((p) => p.userId === userId);
       return { success: true, data: plans };
@@ -35,6 +37,7 @@ export class BudgetOrchestrator {
       const plan = await createBudgetPlanInDb(data, targetUserId);
       return { success: true, data: plan };
     } catch (err) {
+      if (!canUseMockFallback(err)) throw err;
       console.warn('DB error on createBudgetPlan, self-annealing with mock fallback:', err);
     }
 
@@ -69,6 +72,7 @@ export class BudgetOrchestrator {
       if (!updated) return { success: false, message: 'Budget plan not found.' };
       return { success: true, data: updated };
     } catch (err) {
+      if (!canUseMockFallback(err)) throw err;
       console.warn('DB error on updateBudgetPlan, self-annealing with mock fallback:', err);
       const index = mockBudgetPlans.findIndex((p) => p.id === id && p.userId === userId);
       if (index !== -1) {

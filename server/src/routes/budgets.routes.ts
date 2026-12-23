@@ -10,13 +10,18 @@ import {
 } from '../mockStore';
 import { BudgetOrchestrator } from '../services/budget.orchestrator';
 import { requireAuth } from '../middleware/auth.middleware';
+import { canUseMockFallback } from '../utils/dbErrors';
 
 const router = Router();
 
 // GET /api/budget-plans
 router.get('/budget-plans', requireAuth, async (req: Request, res: Response) => {
-  const result = await BudgetOrchestrator.getBudgetPlans(req.userId as string);
-  res.json(result);
+  try {
+    const result = await BudgetOrchestrator.getBudgetPlans(req.userId as string);
+    res.json(result);
+  } catch (err) {
+    return handleDbError(err, res, 'Failed to load budget plans');
+  }
 });
 
 // POST /api/budget-plans
@@ -26,20 +31,28 @@ router.post('/budget-plans', requireAuth, async (req: Request, res: Response) =>
     res.status(400).json({ success: false, message: 'Name and timeframe are required.' });
     return;
   }
-  const result = await BudgetOrchestrator.createBudgetPlan({ name, timeframe, userId: req.userId as string, items });
-  res.status(201).json(result);
+  try {
+    const result = await BudgetOrchestrator.createBudgetPlan({ name, timeframe, userId: req.userId as string, items });
+    res.status(201).json(result);
+  } catch (err) {
+    return handleDbError(err, res, 'Failed to save the budget plan');
+  }
 });
 
 // PUT /api/budget-plans/:id
 router.put('/budget-plans/:id', requireAuth, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
   const { name, timeframe, items } = req.body;
-  const result = await BudgetOrchestrator.updateBudgetPlan(id, req.userId as string, { name, timeframe, items });
-  if (!result.success) {
-    res.status(404).json(result);
-    return;
+  try {
+    const result = await BudgetOrchestrator.updateBudgetPlan(id, req.userId as string, { name, timeframe, items });
+    if (!result.success) {
+      res.status(404).json(result);
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    return handleDbError(err, res, 'Failed to update the budget plan');
   }
-  res.json(result);
 });
 
 // DELETE /api/budget-plans/:id
@@ -53,7 +66,8 @@ router.delete('/budget-plans/:id', requireAuth, async (req: Request, res: Respon
     }
     await prisma.budgetPlan.delete({ where: { id } });
     res.json({ success: true, message: 'Budget plan deleted.' });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to delete the budget plan');
     const idx = mockBudgetPlans.findIndex(p => p.id === id && p.userId === req.userId);
     if (idx === -1) {
       res.status(404).json({ success: false, message: 'Budget plan not found.' });
@@ -78,7 +92,8 @@ router.put('/budget-plans/:id/deactivate', requireAuth, async (req: Request, res
       data: { isActive: false }
     });
     res.json({ success: true, data: plan });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to deactivate the budget plan');
     const p = mockBudgetPlans.find(p => p.id === id && p.userId === req.userId);
     if (!p) {
       res.status(404).json({ success: false, message: 'Budget plan not found' });
@@ -89,6 +104,30 @@ router.put('/budget-plans/:id/deactivate', requireAuth, async (req: Request, res
   }
 });
 
+interface GoalGroupInput { name: string; percentage: number; categories: string[]; }
+
+/** Returns an error message, or null when `groups` is a valid list of budget groups that adds up to 100%. */
+function validateGoalGroups(groups: unknown): string | null {
+  if (!Array.isArray(groups) || groups.length < 1 || groups.length > 20) {
+    return 'Add between 1 and 20 groups.';
+  }
+  let total = 0;
+  for (const g of groups) {
+    if (!g || typeof g !== 'object') return 'Each group needs a name, a percentage and categories.';
+    const { name, percentage, categories } = g as Record<string, unknown>;
+    if (typeof name !== 'string' || name.trim() === '') return 'Each group needs a name.';
+    if (typeof percentage !== 'number' || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+      return 'Each percentage must be a number from 0 to 100.';
+    }
+    if (!Array.isArray(categories) || categories.some(c => typeof c !== 'string')) {
+      return 'Each group needs a list of categories.';
+    }
+    total += percentage;
+  }
+  if (Math.abs(total - 100) > 0.01) return 'Your groups must add up to 100%.';
+  return null;
+}
+
 // Budget Goals (Ideal Setup)
 router.get('/budget-goals', requireAuth, async (req: Request, res: Response) => {
   const userId = req.userId as string;
@@ -98,7 +137,8 @@ router.get('/budget-goals', requireAuth, async (req: Request, res: Response) => 
       include: { groups: true }
     });
     res.json({ success: true, data: goal });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to load your budget groups');
     const goal = mockBudgetGoals.find(g => g.userId === userId);
     res.json({ success: true, data: goal || null });
   }
@@ -107,36 +147,32 @@ router.get('/budget-goals', requireAuth, async (req: Request, res: Response) => 
 router.put('/budget-goals', requireAuth, async (req: Request, res: Response) => {
   const userId = req.userId as string;
   const { groups } = req.body;
-  if (!groups) {
-    res.status(400).json({ success: false, message: 'Please log in and define your budget groups before saving.' });
+  const invalid = validateGoalGroups(groups);
+  if (invalid) {
+    res.status(400).json({ success: false, message: invalid });
     return;
   }
 
   try {
-    let goal = await prisma.budgetGoal.findUnique({ where: { userId } });
-    if (!goal) {
-      goal = await prisma.budgetGoal.create({ data: { userId } });
-    }
-
-    await prisma.budgetGoalGroup.deleteMany({ where: { budgetGoalId: goal.id } });
-
-    for (const g of groups) {
-      await prisma.budgetGoalGroup.create({
-        data: {
-          budgetGoalId: goal.id,
-          name: g.name,
-          percentage: parseFloat(g.percentage),
-          categories: g.categories
-        }
-      });
-    }
-
-    const updatedGoal = await prisma.budgetGoal.findUnique({
-      where: { id: goal.id },
-      include: { groups: true }
+    // Upsert the goal and replace its groups in one transaction: a failure leaves the old groups intact.
+    const updatedGoal = await prisma.$transaction(async (tx) => {
+      const goal = await tx.budgetGoal.upsert({ where: { userId }, update: {}, create: { userId } });
+      await tx.budgetGoalGroup.deleteMany({ where: { budgetGoalId: goal.id } });
+      for (const g of groups as GoalGroupInput[]) {
+        await tx.budgetGoalGroup.create({
+          data: {
+            budgetGoalId: goal.id,
+            name: g.name.trim(),
+            percentage: g.percentage,
+            categories: g.categories
+          }
+        });
+      }
+      return tx.budgetGoal.findUnique({ where: { id: goal.id }, include: { groups: true } });
     });
     res.json({ success: true, data: updatedGoal });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to save your budget groups');
     let goal = mockBudgetGoals.find(g => g.userId === userId);
     if (!goal) {
       goal = { id: `bg-mock-${Date.now()}`, userId, groups: [] };
@@ -365,6 +401,7 @@ router.post('/budget-plans/:id/implement', requireAuth, async (req: Request, res
 
     res.json({ success: true, message: 'Budget plan activated and actual transactions recorded!', data: result });
   } catch (err: any) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to implement budget plan');
     const plan = mockBudgetPlans.find(p => p.id === id && p.userId === req.userId);
     if (plan) {
       let timePeriod = plan.name || `${startDate} - ${endDate}`;
@@ -473,7 +510,8 @@ router.get('/user/savings-goal', requireAuth, async (req: Request, res: Response
   try {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     res.json({ success: true, monthlySavingsGoal: user?.monthlySavingsGoal || 0 });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to load your savings goal');
     const user = mockUsers.find(u => u.id === userId);
     res.json({ success: true, monthlySavingsGoal: user?.monthlySavingsGoal || 0 });
   }
@@ -482,14 +520,19 @@ router.get('/user/savings-goal', requireAuth, async (req: Request, res: Response
 router.put('/user/savings-goal', requireAuth, async (req: Request, res: Response) => {
   const { monthlySavingsGoal } = req.body;
   const userId = req.userId as string;
-  const numericGoal = parseFloat(monthlySavingsGoal) || 0;
+  if (typeof monthlySavingsGoal !== 'number' || !Number.isFinite(monthlySavingsGoal) || monthlySavingsGoal < 0) {
+    res.status(400).json({ success: false, message: 'Enter a goal of 0 or more.' });
+    return;
+  }
+  const numericGoal = monthlySavingsGoal;
   try {
     const user = await prisma.user.update({
       where: { id: userId },
       data: { monthlySavingsGoal: numericGoal }
     });
     res.json({ success: true, monthlySavingsGoal: user.monthlySavingsGoal });
-  } catch (_err) {
+  } catch (err) {
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to save your savings goal');
     const user = mockUsers.find(u => u.id === userId);
     if (user) user.monthlySavingsGoal = numericGoal;
     res.json({ success: true, monthlySavingsGoal: numericGoal });
