@@ -3,9 +3,40 @@ import { prisma } from '../prisma';
 import { mockTransactions, mockAccounts, handleDbError } from '../mockStore';
 import { requireAuth } from '../middleware/auth.middleware';
 import { canUseMockFallback } from '../utils/dbErrors';
+import {
+  LedgerAccount, LedgerError, MoneyEntry, computeBalances, createEntry, deleteEntries, isUnlinked, updateEntry
+} from '../services/ledger.service';
+import { validateCreate, validatePatch } from '../utils/validateEntry';
 
 const router = Router();
 router.use(requireAuth);
+
+const MAX_BULK_DELETE = 500;
+const UNLINKED_MESSAGE =
+  "This record is linked to a deleted account, so its amount and accounts can't be changed and it can't be deleted.";
+
+/** A rule the person can act on goes out as it is. Everything else is a database problem. */
+function sendError(err: unknown, res: Response, fallbackMessage: string) {
+  if (err instanceof LedgerError) {
+    return res.status(err.status).json({ success: false, code: err.code, message: err.message });
+  }
+  return handleDbError(err, res, fallbackMessage);
+}
+
+// --- Development fallback (no database): the same rules, applied to the in-memory arrays. ---
+
+const asMoney = (t: any): MoneyEntry => ({
+  type: t.type, amount: t.amount, transferFee: t.transferFee ?? 0, accountId: t.accountId ?? null, toAccountId: t.toAccountId ?? null
+});
+
+/** Moves the mock balances by undoing `removed` and applying `added`, using the same pure rules as the database path. */
+function applyMockBalances(userId: string, removed: MoneyEntry[], added: MoneyEntry[]): void {
+  const accounts = mockAccounts.filter(a => a.userId === userId) as LedgerAccount[];
+  for (const [id, balance] of computeBalances(accounts, removed, added)) {
+    const acc = mockAccounts.find(a => a.id === id);
+    if (acc) acc.balance = balance;
+  }
+}
 
 // GET /api/transactions
 router.get('/', async (req: Request, res: Response) => {
@@ -25,363 +56,160 @@ router.get('/', async (req: Request, res: Response) => {
 
 // POST /api/transactions
 router.post('/', async (req: Request, res: Response) => {
-  const { description, amount, type, expenseType, category, accountId, toAccountId, transferFee, expenseDate } = req.body;
   const userId = req.userId as string;
-
-  if (!description || amount === undefined || !type) {
-    res.status(400).json({ success: false, message: 'Description, amount, and type are required.' });
+  const parsed = validateCreate(req.body ?? {});
+  if (!parsed.ok) {
+    res.status(400).json({ success: false, message: parsed.message });
     return;
   }
-
-  const numericAmount = parseFloat(amount);
-  const numericFee = parseFloat(transferFee) || 0;
+  const { input, clientRequestId } = parsed.value;
 
   try {
     if (!userId.startsWith('user-mock-')) {
-      const result = await prisma.$transaction(async (tx) => {
-        // Referenced accounts must belong to the authenticated user
-        for (const refId of [accountId, toAccountId]) {
-          if (refId) {
-            const owned = await tx.account.findUnique({ where: { id: refId } });
-            if (!owned || owned.userId !== userId) throw new Error('Account not found.');
-          }
-        }
-
-        // Zero-balance enforcement for NON-CREDIT accounts
-        if (accountId && (type === 'EXPENSE' || type === 'TRANSFER' || (type === 'SAVINGS' && toAccountId))) {
-          const srcAcc = await tx.account.findUnique({ where: { id: accountId } });
-          if (srcAcc && srcAcc.type !== 'CREDIT') {
-            const requiredAmount = type === 'TRANSFER' ? (numericAmount + numericFee) : numericAmount;
-            if (srcAcc.balance < requiredAmount) {
-              throw new Error(`Insufficient account balance (₱${srcAcc.balance.toFixed(2)}). Non-credit accounts cannot have negative balances.`);
-            }
-          }
-        }
-
-        const transaction = await tx.transaction.create({
-          data: {
-            description,
-            amount: numericAmount,
-            type,
-            expenseType: type === 'EXPENSE' ? (expenseType || 'VARIABLE') : null,
-            category: category || 'General',
-            accountId: accountId || null,
-            toAccountId: toAccountId || null,
-            transferFee: numericFee,
-            expenseDate: expenseDate ? new Date(expenseDate) : null,
-            userId
-          }
-        });
-
-        if (type === 'INCOME' && accountId) {
-          await tx.account.update({
-            where: { id: accountId },
-            data: { balance: { increment: numericAmount } }
-          });
-        } else if (type === 'EXPENSE' && accountId) {
-          await tx.account.update({
-            where: { id: accountId },
-            data: { balance: { decrement: numericAmount } }
-          });
-        } else if (type === 'SAVINGS' && accountId && toAccountId) {
-          await tx.account.update({
-            where: { id: accountId },
-            data: { balance: { decrement: numericAmount } }
-          });
-          await tx.account.update({
-            where: { id: toAccountId },
-            data: { balance: { increment: numericAmount } }
-          });
-        } else if (type === 'SAVINGS' && accountId) {
-          await tx.account.update({
-            where: { id: accountId },
-            data: { balance: { increment: numericAmount } }
-          });
-        } else if (type === 'TRANSFER' && accountId && toAccountId) {
-          await tx.account.update({
-            where: { id: accountId },
-            data: { balance: { decrement: numericAmount + numericFee } }
-          });
-          await tx.account.update({
-            where: { id: toAccountId },
-            data: { balance: { increment: numericAmount } }
-          });
-        }
-
-        return transaction;
-      });
-
-      res.status(201).json({ success: true, data: result });
+      const { created, transaction } = await createEntry(prisma, userId, input, clientRequestId);
+      res.status(created ? 201 : 200).json({ success: true, data: transaction });
       return;
     }
-  } catch (err: any) {
-    console.error('Prisma Error in POST /api/transactions:', err);
-    if (err.message === 'Account not found.') {
-      res.status(404).json({ success: false, message: 'Account not found.' });
+
+    // Fallback mode (mock user only)
+    const repeated = clientRequestId && mockTransactions.find(t => t.userId === userId && t.clientRequestId === clientRequestId);
+    if (repeated) {
+      res.json({ success: true, data: repeated });
       return;
     }
-    if (err.message && err.message.includes('Insufficient account balance')) {
-      res.status(400).json({ success: false, message: err.message });
-      return;
-    }
-    return handleDbError(err, res, 'Failed to create transaction');
+    applyMockBalances(userId, [], [input]);
+    const newTx = {
+      id: `tx-mock-${Date.now()}-${Math.random()}`,
+      ...input,
+      expenseDate: input.expenseDate ? input.expenseDate.toISOString() : null,
+      clientRequestId,
+      userId,
+      date: new Date().toISOString()
+    };
+    mockTransactions.unshift(newTx);
+    res.status(201).json({ success: true, data: newTx });
+  } catch (err) {
+    return sendError(err, res, 'Failed to create transaction');
   }
-
-  // Fallback mode
-  for (const refId of [accountId, toAccountId]) {
-    if (refId && !mockAccounts.some(a => a.id === refId && a.userId === userId)) {
-      res.status(404).json({ success: false, message: 'Account not found.' });
-      return;
-    }
-  }
-  if (accountId && (type === 'EXPENSE' || type === 'TRANSFER' || (type === 'SAVINGS' && toAccountId))) {
-    const srcAcc = mockAccounts.find(a => a.id === accountId);
-    if (srcAcc && srcAcc.type !== 'CREDIT') {
-      const requiredAmount = type === 'TRANSFER' ? (numericAmount + numericFee) : numericAmount;
-      if (srcAcc.balance < requiredAmount) {
-        res.status(400).json({ success: false, message: `Insufficient account balance (₱${srcAcc.balance.toFixed(2)}). Non-credit accounts cannot have negative balances.` });
-        return;
-      }
-    }
-  }
-
-  const newTx = {
-    id: `tx-mock-${Date.now()}`,
-    description,
-    amount: numericAmount,
-    type,
-    expenseType: type === 'EXPENSE' ? (expenseType || 'VARIABLE') : null,
-    category: category || 'General',
-    accountId,
-    toAccountId,
-    transferFee: numericFee,
-    expenseDate,
-    userId,
-    date: new Date().toISOString()
-  };
-
-  mockTransactions.unshift(newTx);
-
-  if (type === 'INCOME' && accountId) {
-    const acc = mockAccounts.find(a => a.id === accountId);
-    if (acc) acc.balance += numericAmount;
-  } else if (type === 'EXPENSE' && accountId) {
-    const acc = mockAccounts.find(a => a.id === accountId);
-    if (acc) acc.balance -= numericAmount;
-  } else if (type === 'SAVINGS' && accountId && toAccountId) {
-    const srcAcc = mockAccounts.find(a => a.id === accountId);
-    const destAcc = mockAccounts.find(a => a.id === toAccountId);
-    if (srcAcc) srcAcc.balance -= numericAmount;
-    if (destAcc) destAcc.balance += numericAmount;
-  } else if (type === 'SAVINGS' && accountId) {
-    const acc = mockAccounts.find(a => a.id === accountId);
-    if (acc) acc.balance += numericAmount;
-  } else if (type === 'TRANSFER' && accountId && toAccountId) {
-    const srcAcc = mockAccounts.find(a => a.id === accountId);
-    const destAcc = mockAccounts.find(a => a.id === toAccountId);
-    if (srcAcc) srcAcc.balance -= (numericAmount + numericFee);
-    if (destAcc) destAcc.balance += numericAmount;
-  }
-
-  res.status(201).json({ success: true, data: newTx });
 });
 
 // PUT /api/transactions/:id
 router.put('/:id', async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
-  const { description, amount, category, accountId, expenseDate } = req.body;
-
-  // Only update fields the client actually sent; omitted fields stay unchanged.
-  const data: Record<string, unknown> = {};
-  if (description !== undefined) data['description'] = description;
-  if (category !== undefined) data['category'] = category;
-  if (accountId !== undefined) data['accountId'] = accountId || null;
-  if (expenseDate !== undefined) data['expenseDate'] = expenseDate ? new Date(expenseDate) : null;
-  if (amount !== undefined) {
-    const numericAmount = parseFloat(amount);
-    if (!Number.isFinite(numericAmount)) {
-      res.status(400).json({ success: false, message: 'Amount must be a valid number.' });
-      return;
-    }
-    data['amount'] = numericAmount;
-  }
+  const userId = req.userId as string;
+  const body: Record<string, unknown> = req.body ?? {};
 
   try {
-    const existing = await prisma.transaction.findUnique({ where: { id } });
-    if (!existing || existing.userId !== req.userId) {
-      res.status(404).json({ success: false, message: 'Transaction not found.' });
+    const existing = await prisma.transaction.findFirst({ where: { id, userId } });
+    if (!existing) {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Transaction not found.' });
       return;
     }
-    if (accountId) {
-      const ownedAccount = await prisma.account.findUnique({ where: { id: accountId } });
-      if (!ownedAccount || ownedAccount.userId !== req.userId) {
-        res.status(404).json({ success: false, message: 'Account not found.' });
-        return;
-      }
+    if (body['type'] !== undefined && body['type'] !== existing.type) {
+      res.status(400).json({ success: false, message: "The type can't change after saving." });
+      return;
     }
-    const updated = await prisma.transaction.update({ where: { id }, data });
+    const parsed = validatePatch(body, {
+      type: existing.type, amount: existing.amount, transferFee: existing.transferFee,
+      accountId: existing.accountId, toAccountId: existing.toAccountId
+    });
+    if (!parsed.ok) {
+      res.status(400).json({ success: false, message: parsed.message });
+      return;
+    }
+    const updated = await updateEntry(prisma, userId, id, parsed.value);
     res.json({ success: true, data: updated });
   } catch (err) {
-    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to update transaction');
-    const idx = mockTransactions.findIndex(t => t.id === id && t.userId === req.userId);
-    if (idx === -1) {
-      res.status(404).json({ success: false, message: 'Transaction not found.' });
-      return;
+    if (!canUseMockFallback(err)) return sendError(err, res, 'Failed to update transaction');
+    try {
+      const idx = mockTransactions.findIndex(t => t.id === id && t.userId === userId);
+      if (idx === -1) {
+        res.status(404).json({ success: false, message: 'Transaction not found.' });
+        return;
+      }
+      const old = mockTransactions[idx];
+      if (body['type'] !== undefined && body['type'] !== old.type) {
+        res.status(400).json({ success: false, message: "The type can't change after saving." });
+        return;
+      }
+      const parsed = validatePatch(body, asMoney(old));
+      if (!parsed.ok) {
+        res.status(400).json({ success: false, message: parsed.message });
+        return;
+      }
+      const patch = parsed.value;
+      const next: MoneyEntry = {
+        ...asMoney(old),
+        amount: patch.amount ?? old.amount,
+        transferFee: patch.transferFee ?? (old.transferFee ?? 0),
+        accountId: patch.accountId === undefined ? old.accountId ?? null : patch.accountId,
+        toAccountId: patch.toAccountId === undefined ? old.toAccountId ?? null : patch.toAccountId
+      };
+      const before = asMoney(old);
+      const moneyChanged = JSON.stringify(before) !== JSON.stringify(next);
+      if (moneyChanged) {
+        if (isUnlinked(before) || !before.accountId) throw new LedgerError(409, 'UNLINKED', UNLINKED_MESSAGE);
+        applyMockBalances(userId, [before], [next]);
+      }
+      mockTransactions[idx] = {
+        ...old,
+        ...patch,
+        expenseDate: patch.expenseDate === undefined ? old.expenseDate : (patch.expenseDate ? patch.expenseDate.toISOString() : null)
+      };
+      res.json({ success: true, data: mockTransactions[idx] });
+    } catch (mockErr) {
+      return sendError(mockErr, res, 'Failed to update transaction');
     }
-    mockTransactions[idx] = {
-      ...mockTransactions[idx],
-      ...(description !== undefined && { description }),
-      ...(amount !== undefined && { amount: parseFloat(amount) }),
-      ...(category !== undefined && { category }),
-      ...(accountId !== undefined && { accountId: accountId || null }),
-      ...(expenseDate !== undefined && { expenseDate })
-    };
-    res.json({ success: true, data: mockTransactions[idx] });
   }
 });
 
 // DELETE /api/transactions/:id
 router.delete('/:id', async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
+  const userId = req.userId as string;
 
   try {
-    const tx = await prisma.transaction.findUnique({ where: { id } });
-    if (!tx || tx.userId !== req.userId) {
-      res.status(404).json({ success: false, message: 'Transaction not found.' });
+    const { deletedIds } = await deleteEntries(prisma, userId, [id]);
+    if (deletedIds.length === 0) {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Transaction not found.' });
       return;
     }
-
-    await prisma.$transaction(async (prismaTx) => {
-      // Balance rollback on deletion
-      if (tx.type === 'INCOME' && tx.accountId) {
-        await prismaTx.account.update({
-          where: { id: tx.accountId },
-          data: { balance: { decrement: tx.amount } }
-        });
-      } else if (tx.type === 'SAVINGS' && tx.accountId && tx.toAccountId) {
-        await prismaTx.account.update({
-          where: { id: tx.accountId },
-          data: { balance: { increment: tx.amount } }
-        });
-        await prismaTx.account.update({
-          where: { id: tx.toAccountId },
-          data: { balance: { decrement: tx.amount } }
-        });
-      } else if (tx.type === 'SAVINGS' && tx.accountId) {
-        await prismaTx.account.update({
-          where: { id: tx.accountId },
-          data: { balance: { decrement: tx.amount } }
-        });
-      } else if (tx.type === 'EXPENSE' && tx.accountId) {
-        await prismaTx.account.update({
-          where: { id: tx.accountId },
-          data: { balance: { increment: tx.amount } }
-        });
-      } else if (tx.type === 'TRANSFER' && tx.accountId && tx.toAccountId) {
-        await prismaTx.account.update({
-          where: { id: tx.accountId },
-          data: { balance: { increment: tx.amount + tx.transferFee } }
-        });
-        await prismaTx.account.update({
-          where: { id: tx.toAccountId },
-          data: { balance: { decrement: tx.amount } }
-        });
-      }
-
-      await prismaTx.transaction.delete({ where: { id } });
-    });
-
     res.json({ success: true, message: 'Transaction deleted and account balance updated.' });
   } catch (err) {
-    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to delete transaction');
-    const idx = mockTransactions.findIndex(t => t.id === id && t.userId === req.userId);
-    if (idx === -1) {
-      res.status(404).json({ success: false, message: 'Transaction not found.' });
-      return;
+    if (!canUseMockFallback(err)) return sendError(err, res, 'Failed to delete transaction');
+    try {
+      const idx = mockTransactions.findIndex(t => t.id === id && t.userId === userId);
+      if (idx === -1) {
+        res.status(404).json({ success: false, message: 'Transaction not found.' });
+        return;
+      }
+      const row = asMoney(mockTransactions[idx]);
+      if (isUnlinked(row)) throw new LedgerError(409, 'UNLINKED', UNLINKED_MESSAGE);
+      applyMockBalances(userId, [row], []);
+      mockTransactions.splice(idx, 1);
+      res.json({ success: true, message: 'Transaction deleted (Fallback).' });
+    } catch (mockErr) {
+      return sendError(mockErr, res, 'Failed to delete transaction');
     }
-    const tx = mockTransactions[idx];
-    if (tx.type === 'INCOME' && tx.accountId) {
-      const acc = mockAccounts.find(a => a.id === tx.accountId);
-      if (acc) acc.balance -= tx.amount;
-    } else if (tx.type === 'SAVINGS' && tx.accountId && tx.toAccountId) {
-      const srcAcc = mockAccounts.find(a => a.id === tx.accountId);
-      const destAcc = mockAccounts.find(a => a.id === tx.toAccountId);
-      if (srcAcc) srcAcc.balance += tx.amount;
-      if (destAcc) destAcc.balance -= tx.amount;
-    } else if (tx.type === 'SAVINGS' && tx.accountId) {
-      const acc = mockAccounts.find(a => a.id === tx.accountId);
-      if (acc) acc.balance -= tx.amount;
-    } else if (tx.type === 'EXPENSE' && tx.accountId) {
-      const acc = mockAccounts.find(a => a.id === tx.accountId);
-      if (acc) acc.balance += tx.amount;
-    } else if (tx.type === 'TRANSFER' && tx.accountId && tx.toAccountId) {
-      const srcAcc = mockAccounts.find(a => a.id === tx.accountId);
-      const destAcc = mockAccounts.find(a => a.id === tx.toAccountId);
-      if (srcAcc) srcAcc.balance += (tx.amount + tx.transferFee);
-      if (destAcc) destAcc.balance -= tx.amount;
-    }
-    mockTransactions.splice(idx, 1);
-    res.json({ success: true, message: 'Transaction deleted (Fallback).' });
   }
 });
 
 // POST /api/transactions/bulk-delete
 router.post('/bulk-delete', async (req: Request, res: Response) => {
-  const { ids } = req.body;
-  if (!Array.isArray(ids) || ids.length === 0) {
+  const userId = req.userId as string;
+  const { ids } = req.body ?? {};
+  if (!Array.isArray(ids) || ids.length === 0 || ids.some(i => typeof i !== 'string' || i === '')) {
     res.status(400).json({ success: false, message: 'Invalid transaction IDs.' });
     return;
   }
+  if (ids.length > MAX_BULK_DELETE) {
+    res.status(400).json({ success: false, message: `Delete at most ${MAX_BULK_DELETE} transactions at a time.` });
+    return;
+  }
 
-  const skippedIds: string[] = [];
   try {
-    await prisma.$transaction(async (prismaTx) => {
-      for (const id of ids) {
-        const tx = await prismaTx.transaction.findUnique({ where: { id } });
-        if (!tx || tx.userId !== req.userId) {
-          skippedIds.push(id);
-        } else {
-          // Balance rollback on deletion
-          if (tx.type === 'INCOME' && tx.accountId) {
-            await prismaTx.account.update({
-              where: { id: tx.accountId },
-              data: { balance: { decrement: tx.amount } }
-            });
-          } else if (tx.type === 'SAVINGS' && tx.accountId && tx.toAccountId) {
-            await prismaTx.account.update({
-              where: { id: tx.accountId },
-              data: { balance: { increment: tx.amount } }
-            });
-            await prismaTx.account.update({
-              where: { id: tx.toAccountId },
-              data: { balance: { decrement: tx.amount } }
-            });
-          } else if (tx.type === 'SAVINGS' && tx.accountId) {
-            await prismaTx.account.update({
-              where: { id: tx.accountId },
-              data: { balance: { decrement: tx.amount } }
-            });
-          } else if (tx.type === 'EXPENSE' && tx.accountId) {
-            await prismaTx.account.update({
-              where: { id: tx.accountId },
-              data: { balance: { increment: tx.amount } }
-            });
-          } else if (tx.type === 'TRANSFER' && tx.accountId && tx.toAccountId) {
-            await prismaTx.account.update({
-              where: { id: tx.accountId },
-              data: { balance: { increment: tx.amount + tx.transferFee } }
-            });
-            await prismaTx.account.update({
-              where: { id: tx.toAccountId },
-              data: { balance: { decrement: tx.amount } }
-            });
-          }
-          await prismaTx.transaction.delete({ where: { id } });
-        }
-      }
-    });
-
-    const deletedCount = ids.length - skippedIds.length;
+    const { deletedIds, skippedIds } = await deleteEntries(prisma, userId, ids);
+    const deletedCount = deletedIds.length;
     res.json({
       success: true,
       message: `${deletedCount} transactions deleted and account balances updated.`,
@@ -389,45 +217,24 @@ router.post('/bulk-delete', async (req: Request, res: Response) => {
       skippedIds
     });
   } catch (err) {
-    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to delete transactions');
-    // Dev-only fallback: mock deletion
-    const mockSkipped: string[] = [];
-    for (const id of ids) {
-      const idx = mockTransactions.findIndex(t => t.id === id && t.userId === req.userId);
-      if (idx === -1) {
-        mockSkipped.push(id);
-      } else {
-        const tx = mockTransactions[idx];
-        if (tx.type === 'INCOME' && tx.accountId) {
-          const acc = mockAccounts.find(a => a.id === tx.accountId);
-          if (acc) acc.balance -= tx.amount;
-        } else if (tx.type === 'SAVINGS' && tx.accountId && tx.toAccountId) {
-          const srcAcc = mockAccounts.find(a => a.id === tx.accountId);
-          const destAcc = mockAccounts.find(a => a.id === tx.toAccountId);
-          if (srcAcc) srcAcc.balance += tx.amount;
-          if (destAcc) destAcc.balance -= tx.amount;
-        } else if (tx.type === 'SAVINGS' && tx.accountId) {
-          const acc = mockAccounts.find(a => a.id === tx.accountId);
-          if (acc) acc.balance -= tx.amount;
-        } else if (tx.type === 'EXPENSE' && tx.accountId) {
-          const acc = mockAccounts.find(a => a.id === tx.accountId);
-          if (acc) acc.balance += tx.amount;
-        } else if (tx.type === 'TRANSFER' && tx.accountId && tx.toAccountId) {
-          const srcAcc = mockAccounts.find(a => a.id === tx.accountId);
-          const destAcc = mockAccounts.find(a => a.id === tx.toAccountId);
-          if (srcAcc) srcAcc.balance += (tx.amount + tx.transferFee);
-          if (destAcc) destAcc.balance -= tx.amount;
-        }
-        mockTransactions.splice(idx, 1);
-      }
+    if (!canUseMockFallback(err)) return sendError(err, res, 'Failed to delete transactions');
+    try {
+      const unique = [...new Set(ids as string[])];
+      const rows = mockTransactions.filter(t => unique.includes(t.id) && t.userId === userId);
+      if (rows.some(r => isUnlinked(asMoney(r)))) throw new LedgerError(409, 'UNLINKED', UNLINKED_MESSAGE);
+      applyMockBalances(userId, rows.map(asMoney), []);
+      for (const r of rows) mockTransactions.splice(mockTransactions.indexOf(r), 1);
+      const deletedIds = rows.map(r => r.id);
+      const skippedIds = unique.filter(i => !deletedIds.includes(i));
+      res.json({
+        success: true,
+        message: `${deletedIds.length} transactions deleted (Fallback).`,
+        deletedCount: deletedIds.length,
+        skippedIds
+      });
+    } catch (mockErr) {
+      return sendError(mockErr, res, 'Failed to delete transactions');
     }
-    const mockDeleted = ids.length - mockSkipped.length;
-    res.json({
-      success: true,
-      message: `${mockDeleted} transactions deleted (Fallback).`,
-      deletedCount: mockDeleted,
-      skippedIds: mockSkipped
-    });
   }
 });
 
