@@ -234,6 +234,15 @@ router.post('/budget-plans/:id/implement', requireAuth, async (req: Request, res
       res.status(404).json({ success: false, message: 'Account not found.' });
       return;
     }
+    // Archived accounts cannot take part in new money movements (D-043).
+    const archived = await prisma.account.findFirst({
+      where: { id: { in: [...requestAccountIds, ...itemAccountIds] }, userId: targetUserId, archivedAt: { not: null } },
+      select: { name: true }
+    });
+    if (archived) {
+      res.status(409).json({ success: false, code: 'ACCOUNT_ARCHIVED', message: `${archived.name} is archived. Restore it first, then try again.` });
+      return;
+    }
 
     let timePeriod = plan.name || `${startDate} - ${endDate}`;
     if (plan.timeframe) {
