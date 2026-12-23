@@ -9,8 +9,8 @@ Record savings deposits and track progress toward a monthly savings target.
 
 | Method | Path | Rules | Errors |
 |---|---|---|---|
-| GET | `/api/user/savings-goal?userId=` | Returns `monthlySavingsGoal` (0 if unset) | 400 no userId |
-| PUT | `/api/user/savings-goal` | Body `{ userId, monthlySavingsGoal }`. Non-numeric becomes 0. | 400 no userId |
+| GET | `/api/user/savings-goal` | Returns the signed-in user's `monthlySavingsGoal` (0 if unset) | 401 not signed in |
+| PUT | `/api/user/savings-goal` | Body `{ monthlySavingsGoal }`. Non-numeric becomes 0. | 401 not signed in |
 
 Savings entries use `POST /api/transactions` with `type = SAVINGS` ([transactions.md](transactions.md)).
 

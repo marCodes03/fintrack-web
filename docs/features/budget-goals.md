@@ -9,8 +9,8 @@ Let a user split income into percentage groups (for example Necessity 50%, Leisu
 
 | Method | Path | Rules | Errors |
 |---|---|---|---|
-| GET | `?userId=` | Returns the user's goal with its groups, or `null` | 400 no userId |
-| PUT | `?userId=` (or body `userId`) | Body `{ groups: [{ name, percentage, categories[] }] }`. Creates the goal if missing, deletes the old groups, then creates the new ones. | 400 no userId or groups |
+| GET | `/` | Returns the signed-in user's goal with its groups, or `null` | 401 not signed in |
+| PUT | `/` | Body `{ groups: [{ name, percentage, categories[] }] }`. Creates the goal if missing, deletes the old groups, then creates the new ones. | 400 no groups; 401 not signed in |
 
 ## Data
 - `BudgetGoal { userId (unique) }` has many `BudgetGoalGroup { name, percentage, categories: string[] }`.

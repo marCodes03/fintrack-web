@@ -9,8 +9,8 @@ Define reusable income, expense, savings, and transfer plans for a time period. 
 
 | Method | Path | Rules | Errors |
 |---|---|---|---|
-| GET | `/budget-plans?userId=` | Plans with their items | none |
-| POST | `/budget-plans` | Requires name and timeframe. Falls back to the first user if no `userId`. | 400 |
+| GET | `/budget-plans` | The signed-in user's plans with their items | none |
+| POST | `/budget-plans` | Requires name and timeframe. The plan belongs to the signed-in user. | 400 |
 | PUT | `/budget-plans/:id` | Replaces the plan's items. Old items are removed and new ones saved in one transaction. | 404 |
 | DELETE | `/budget-plans/:id` | Deletes the plan (items cascade) | 404 |
 | PUT | `/budget-plans/:id/deactivate` | Sets `isActive = false` | 404 |
@@ -22,7 +22,7 @@ Define reusable income, expense, savings, and transfer plans for a time period. 
 - `timeframe` JSON holds `recurrence` (NONE, DAILY, WEEKLY, BI_MONTHLY, MONTHLY, YEARLY) and `details` (`label`, `startDay`, `endDay`).
 
 ## Implement (activation) flow
-Requires `startDate`, `endDate`, and `accountId`. Optional: `expenseAccountId`, `savingsAccountId`, `userId`, `execute` (default true).
+Requires `startDate`, `endDate`, and `accountId`. Optional: `expenseAccountId`, `savingsAccountId`, `execute` (default true).
 1. In one DB transaction, set every other plan of the user to inactive. Only one plan can be active.
 2. Mark this plan active and save the dates and `implementedAccountId`.
 3. Unless `execute === false`, create one transaction per item and adjust balances. Each uses its own `accountId` and `toAccountId`, or the default account. Descriptions are `BP(<period label>): <category>`, dated at `startDate`.

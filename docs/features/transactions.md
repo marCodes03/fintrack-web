@@ -9,7 +9,7 @@ The single ledger behind income, expenses, savings, and transfers. Every write k
 
 | Method | Path | Rules | Errors |
 |---|---|---|---|
-| GET | `/?userId=` | Newest `date` first | none (mock fallback) |
+| GET | `/` | The signed-in user's transactions, newest `date` first | none (mock fallback outside production) |
 | POST | `/` | Requires description, amount, type. Runs in one DB transaction. | 400 missing fields; 400 insufficient balance |
 | PUT | `/:id` | Updates description, amount, category, accountId, expenseDate. **Does not re-adjust balances.** | 404 |
 | DELETE | `/:id` | Rolls back the balance effect, then deletes, in one DB transaction | 404 |

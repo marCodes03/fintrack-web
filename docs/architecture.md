@@ -127,6 +127,7 @@ Modular Express routers mount under `/api`:
 
 ## 5. Security & Session Integrity
 
-1. **Authentication**: Clear separation of endpoints. Angular frontend guards page routes using `AuthService`.
-2. **Session Persistence**: Session parameters are cached locally in browser local storage and verified dynamically with the server.
-3. **Database Cascading**: Transactions, accounts, budgets, and reviews are bound to specific `User` records with cascade delete options.
+1. **Authentication**: Login sets a signed JWT in an httpOnly cookie (`fintrack_token`, `SameSite=Lax`, `Secure` in production, 6h). `requireAuth` reads it and sets `req.userId`. The user is never taken from a `userId` the client sends, and every query is limited to that user. Each page's `ngOnInit` sends signed-out users to `/login`; there are no route guards.
+2. **Session Persistence**: The page cannot read the cookie. Only the user object is kept in local storage (`fintrack_user`). The client refreshes the session every 30 minutes while active and signs out after 6 hours of inactivity. There is no server-side session cancel: logout only clears the cookie.
+3. **Request Safety**: Passwords are bcrypt hashes. CORS is credentialed with an explicit origin list. A state-changing request that carries the cookie must send `X-Requested-With: fintrack`. Auth endpoints are rate limited per IP.
+4. **Database Cascading**: Transactions, accounts, budgets, and reviews are bound to specific `User` records with cascade delete options.

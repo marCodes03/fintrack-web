@@ -351,3 +351,93 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Keep 1024px and change the design system; make the budget plan drawer full width on tablets.
 - **Consequences:** The rules in `src/styles.css` use a Tailwind `@custom-variant` (`card-rows`) so both breakpoints share one block. A new wide table should be checked at 768px.
 - **Affected features:** [transactions](features/transactions.md), [income](features/income.md), [expenses](features/expenses.md), [savings](features/savings.md), [dashboard](features/dashboard.md), [references](features/references.md), [budget plans](features/budget-plans.md)
+
+## D-037 — Mobile is an installable web app (PWA) in the current Angular app
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Marco wants FinTrack on a phone, and sign-in already works in the web app.
+- **Decision:** Build mobile as a PWA inside the current Angular app, without Ionic.
+- **Alternatives:** Capacitor now, a native app, Ionic.
+- **Consequences:** One codebase and one deploy. No app store. Features that need a native shell wait.
+- **Affected features:** all UI features
+
+## D-038 — The mobile layout replaces the phone view below 768px
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** The current phone view is a squeezed desktop layout.
+- **Decision:** Below 768px the app shows a mobile layout that replaces the phone view. Desktop is unchanged. This follows the 768px switch in D-036.
+- **Alternatives:** Separate `/m` routes, a trial switch.
+- **Consequences:** One phone layout to maintain.
+- **Affected features:** all UI features
+
+## D-039 — No offline use in v1; saves carry a request ID
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** The API has no duplicate protection, so a retried save can create a second record.
+- **Decision:** No offline use in v1. Each save carries a request ID so a retry cannot duplicate it.
+- **Alternatives:** A read-only cache, an offline queue.
+- **Consequences:** Needs a connection. The request ID is added in Phase 2 with the ledger service.
+- **Affected features:** [transactions](features/transactions.md), [accounts](features/accounts.md)
+
+## D-040 — Mobile v1 views, activates and deactivates budget plans; create and edit stay on desktop
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** The plan form needs a full phone redesign.
+- **Decision:** Mobile v1 can view, activate and deactivate a plan. Creating and editing a plan stay on desktop.
+- **Alternatives:** View only, everything on mobile.
+- **Consequences:** Phone users cannot build a plan yet.
+- **Affected features:** [budget plans](features/budget-plans.md)
+
+## D-041 — Edit or delete that would take a non-credit account below zero is blocked
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** D-010 blocks overdrawing on new transactions, but edits and deletes can reverse money and overdraw an account.
+- **Decision:** An edit or delete that would take a non-credit account below zero is blocked, the same as a new transaction. This extends D-010.
+- **Alternatives:** Warn and allow.
+- **Consequences:** Some old records cannot be deleted until another is fixed first.
+- **Affected features:** [transactions](features/transactions.md), [accounts](features/accounts.md)
+
+## D-042 — A budget plan cannot create transactions twice for overlapping dates
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Activating the same plan again repeated every transaction. This amends D-011.
+- **Decision:** Activating a plan is refused when it already created transactions for overlapping dates.
+- **Alternatives:** Warn and allow.
+- **Consequences:** Planned for Phase 3 (task 3.2).
+- **Affected features:** [budget plans](features/budget-plans.md)
+
+## D-043 — Accounts are archived, not deleted; a zero balance is still required
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Deleting an account broke the links needed to reverse its transactions. This amends D-010.
+- **Decision:** Removing an account archives it. A zero balance is still required.
+- **Alternatives:** Block delete and lock records.
+- **Consequences:** Needs an archived flag on accounts (Phase 2).
+- **Affected features:** [accounts](features/accounts.md)
+
+## D-044 — Optional "Keep me signed in" for 30 days; a password change ends all sessions
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Daily phone use needed a sign-in every day. This amends D-016 and D-031.
+- **Decision:** "Keep me signed in" is off by default and lasts 30 days when on. A password change ends all sessions.
+- **Alternatives:** 6 hours only, 7 days for everyone.
+- **Consequences:** Planned for Phase 5. The "no server-side session cancel" gap in [authentication](features/authentication.md) stays until then.
+- **Affected features:** [authentication](features/authentication.md)
+
+## D-045 — One app: each page loads data and picks a desktop or mobile layout; `server/` stays as it is
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Rules and calculations must be written once.
+- **Decision:** Keep one Angular app. Each page is a container that loads data and picks a desktop or mobile layout. `server/` stays where it is.
+- **Alternatives:** `apps/api`, `apps/web`, `apps/mobile`.
+- **Consequences:** No monorepo move. Layout components are split from data loading.
+- **Affected features:** all UI features
+
+## D-046 — The in-memory store is used only outside production, and only when the database is unreachable
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** The in-memory store reported success for data that was lost. This amends D-004.
+- **Decision:** Routes use the in-memory store only when `NODE_ENV` is not production and the database is unreachable. Anywhere else they return an error.
+- **Alternatives:** Remove the store completely.
+- **Consequences:** Auth and transaction routes already work this way. The rest are fixed in Phase 1.
+- **Affected features:** [platform](features/platform.md), [accounts](features/accounts.md), [budget plans](features/budget-plans.md), [budget goals](features/budget-goals.md), [savings](features/savings.md), [references](features/references.md)

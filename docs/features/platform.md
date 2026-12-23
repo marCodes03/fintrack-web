@@ -9,7 +9,8 @@ Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma
 `GET /api/health` runs `SELECT 1`. It returns `status: ok` with a timestamp, or 500 with the error. The dashboard shows the result.
 
 ## Fallback (self-annealing)
-- Each route catches Prisma failures and serves from the in-memory arrays in `mockStore.ts`.
+- Auth and transaction routes serve from the in-memory arrays in `mockStore.ts` only outside production and only when the database is unreachable (`canUseMockFallback` in `utils/dbErrors.ts`). Otherwise they return the error.
+- Some routes still fall back on any error, including in production: `GET /api/accounts`, the budget plan, budget goal and savings goal routes, and the reference data routes. They can report success for data that was not saved. Phase 1 of the implementation plan fixes this (D-046).
 - Mock data resets on restart and is never synced to the DB.
 - `handleDbError` returns the raw DB error message to the client with a 500, so errors are not masked.
 - Mock IDs use prefixes: `user-mock-`, `acc-mock-`, `tx-mock-`, `bp-`, `bg-mock-`.
@@ -19,7 +20,7 @@ Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma
 
 ## Database and migrations
 - Prisma with `DATABASE_URL` (pooled) and `DIRECT_URL` (direct, for migrations), for Supabase.
-- Migrations: `init` and `add_reviews`.
+- Migrations: `init`, `add_reviews` and `add_email_verified`.
 - Safety rules: `.agents/skills/db-safeguard/SKILL.md`. No `db push` on production, and schema changes must be additive.
 - Seed script: `server/prisma/seed.js`.
 
@@ -28,6 +29,6 @@ Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma
 - API: Render. Database: Supabase PostgreSQL. `docker-compose.yml` is for local Postgres.
 
 ## Known gaps
-- CORS is open to all origins (`cors()`).
-- Middleware for auth is absent, and each handler trusts the `userId` it receives.
+- CORS is credentialed with an explicit origin list (`CORS_ORIGINS`). Any localhost port is also allowed outside production.
+- Every route uses `requireAuth` except the sign-in, registration, email and password-reset endpoints and the reference-data reads. The user comes from the session cookie, never from a `userId` the client sends.
 - API base URLs are hard-coded in the services.

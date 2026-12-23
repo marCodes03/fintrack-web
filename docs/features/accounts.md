@@ -9,8 +9,8 @@ Manage financial accounts (cash, bank, credit, savings, e-wallet) and their bala
 
 | Method | Path | Rules | Errors |
 |---|---|---|---|
-| GET | `/?userId=` | Filter by user, newest `updatedDate` first | falls back to mock store |
-| POST | `/` | Requires name and type. Currency defaults to `PHP`. Balance defaults to 0. Falls back to the default user if no `userId`. | 400 missing name or type; 400 no user |
+| GET | `/` | The signed-in user's accounts, newest `updatedDate` first | falls back to mock store |
+| POST | `/` | Requires name and type. Currency defaults to `PHP`. Balance defaults to 0. The account belongs to the signed-in user. | 400 missing name or type |
 | PUT | `/:id` | Updates name and type. If the balance changed, it creates an `Adjustment` transaction (INCOME if the balance went up, EXPENSE if it went down) for the difference. | 404 not found |
 | DELETE | `/:id` | Only allowed when balance is exactly 0 | 400 non-zero balance; 404 not found |
 

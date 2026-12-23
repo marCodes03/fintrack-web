@@ -39,7 +39,6 @@ Let users register, log in, recover a forgotten password, and change their passw
 `User { id, email (unique), name, password, monthlySavingsGoal, audit fields }`
 
 ## Known gaps
-- Passwords are stored and compared as **plain text** (`user.password !== password`). `technical_design.md` says they are hashed, but the code does not do that.
-- OTPs have no expiry and no attempt limit, and they are lost on server restart.
-- No token or JWT. The server trusts `userId` sent by the client.
+- OTPs are kept in the in-memory `activeOtps` map, so codes are lost on server restart (and are not shared between server instances).
+- No server-side session cancel. `/logout` only clears the cookie. The JWT is stateless, so a copied token stays valid until it expires (6h), and a password change does not end other sessions.
 - Fallback user: `user@example.com` / `password123` in the mock store.

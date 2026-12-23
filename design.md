@@ -74,7 +74,7 @@ components:
   card:
     backgroundColor: "{colors.surface-card}"
     textColor: "{colors.text-body}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.lg}"
     padding: "24px"
   input:
     backgroundColor: "{colors.surface-card}"
@@ -90,7 +90,7 @@ Name: FinTrack
 Colors: primary: accent-emerald #046c4e; secondary: accent-amber #9a4506; neutral: bg-main #f8fafc; secondary: accent-rose #be123c
 Fonts: system-ui (title, headline, body, label)
 Spacing: sm 8px, md 16px, lg 24px
-Radius: md 8px, lg 12px, xl 16px, full 9999px
+Radius: md 8px, lg 12px, xl 16px, full 9999px. Cards use lg (12px, `rounded-xl` in templates); the phone row cards in `card-table` use 16px
 North Star: "The Calm Ledger"
 Rules:
 - The Money Meaning Rule. Emerald means in or good, rose means out or destructive, amber means attention.
@@ -99,7 +99,7 @@ Rules:
 - The Flat-Until-Floating Rule. A surface gets blur or shadow only if it floats above other content.
 Don't:
 - Don't use emerald, amber or rose for decoration.
-- Don't add shadows or blur to resting cards.
+- Don't add shadows or blur to resting cards. The app header is a solid `surface-card` fill with a hairline bottom border, no blur.
 - Don't convey meaning by color alone; pair it with a sign, label or icon.
 Do:
 - Do use the CSS variables for every color so light and dark both work.
