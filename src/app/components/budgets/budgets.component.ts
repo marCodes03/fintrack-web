@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -27,7 +28,7 @@ export interface BudgetPlanItem {
 @Component({
   selector: 'app-budgets',
   standalone: true,
-  imports: [AmountComponent, IconComponent, DialogDirective, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, BudgetPlanSliderComponent, FormsModule, DatePipe, DecimalPipe],
+  imports: [LoadErrorComponent, AmountComponent, IconComponent, DialogDirective, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, BudgetPlanSliderComponent, FormsModule, DatePipe, DecimalPipe],
   templateUrl: './budgets.component.html'
 })
 export class BudgetsComponent implements OnInit {
@@ -69,7 +70,8 @@ export class BudgetsComponent implements OnInit {
   protected readonly accounts = signal<Account[]>([]);
   protected readonly Math = Math;
   protected readonly isResetModalOpen = signal<boolean>(false);
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly isLoading = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
 
   // Slider State
   protected readonly isSliderOpen = signal<boolean>(false);
@@ -86,6 +88,9 @@ export class BudgetsComponent implements OnInit {
 
   // Budget Goal / Baseline state
   protected readonly budgetGoal = signal<BudgetGoal | null>(null);
+  // True only after a successful response, so a failed load never opens Edit with default groups.
+  protected readonly goalLoaded = signal<boolean>(false);
+  protected readonly savingsGoalLoaded = signal<boolean>(false);
   protected readonly isEditingGoal = signal<boolean>(false);
   protected readonly goalGroupsEdit = signal<BudgetGoalGroup[]>([]);
   protected readonly expenseCategories = signal<any[]>([]);
@@ -122,6 +127,9 @@ export class BudgetsComponent implements OnInit {
   }
 
   loadData(): void {
+    this.loadFailed.set(false);
+    this.goalLoaded.set(false);
+    this.savingsGoalLoaded.set(false);
     const userId = this.authService.currentUser()?.id;
     
     if (userId) {
@@ -129,8 +137,10 @@ export class BudgetsComponent implements OnInit {
         next: (res) => {
           if (res.success) {
             this.userMonthlySavingsGoal.set(res.monthlySavingsGoal || 0);
+            this.savingsGoalLoaded.set(true);
           }
-        }
+        },
+        error: (err) => { console.warn('Failed to load savings goal:', err); this.loadFailed.set(true); }
       });
     }
 
@@ -143,7 +153,7 @@ export class BudgetsComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Failed to load budget plans:', err);
+        console.warn('Failed to load budget plans:', err); this.loadFailed.set(true);
         this.isLoading.set(false);
       }
     });
@@ -164,8 +174,10 @@ export class BudgetsComponent implements OnInit {
         next: (res) => {
           if (res.success) {
             this.budgetGoal.set(res.data);
+            this.goalLoaded.set(true);
           }
-        }
+        },
+        error: (err) => { console.warn('Failed to load budget goal:', err); this.loadFailed.set(true); }
       });
     }
 
@@ -468,6 +480,7 @@ export class BudgetsComponent implements OnInit {
 
   // Budget Goal / Baseline Handlers
   startEditGoal(): void {
+    if (!this.goalLoaded() || !this.savingsGoalLoaded()) return;
     const currentGoal = this.budgetGoal();
     if (currentGoal) {
       this.goalGroupsEdit.set(currentGoal.groups.map(g => ({

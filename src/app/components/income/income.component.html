@@ -31,6 +31,9 @@
         <app-icon name="alert"/><span>{{ errorMessage() }}</span>
       </div>
     }
+    @if (loadFailed()) {
+      <app-load-error message="We couldn't load your data." (retry)="loadData()" />
+    } @else {
 
     <!-- Main Section Grid -->
     <div class="space-y-6">
@@ -188,6 +191,7 @@
         }
       </div>
     </div>
+    }
   </main>
 </div>
 

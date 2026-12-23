@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -17,7 +18,7 @@ import { DatePipe } from '@angular/common';
 @Component({
   selector: 'app-income',
   standalone: true,
-  imports: [AmountComponent, RowMenuComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, IncomeSliderComponent, DatePipe, FormsModule],
+  imports: [LoadErrorComponent, AmountComponent, RowMenuComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, IncomeSliderComponent, DatePipe, FormsModule],
   templateUrl: './income.component.html'
 })
 export class IncomeComponent implements OnInit {
@@ -36,7 +37,8 @@ export class IncomeComponent implements OnInit {
   protected readonly accounts = signal<Account[]>([]);
   protected readonly incomeCategories = signal<RefIncomeCategory[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly isLoading = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
 
   // Filter & Sort State
   protected readonly timeframeFilter = signal<string>('ALL');
@@ -189,6 +191,7 @@ export class IncomeComponent implements OnInit {
   }
 
   loadData(): void {
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.apiService.getTransactions().subscribe({
       next: (res) => {
@@ -199,7 +202,7 @@ export class IncomeComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Failed to load income transactions:', err);
+        console.warn('Failed to load income transactions:', err); this.loadFailed.set(true);
         this.isLoading.set(false);
       }
     });
@@ -213,7 +216,7 @@ export class IncomeComponent implements OnInit {
           }
         }
       },
-      error: (err) => console.warn('Failed to load accounts:', err)
+      error: (err) => { console.warn('Failed to load accounts:', err); this.loadFailed.set(true); }
     });
 
     this.apiService.getIncomeCategories().subscribe({

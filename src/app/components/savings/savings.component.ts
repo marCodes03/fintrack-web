@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed, effect } from '@angular/core';
@@ -18,7 +19,7 @@ import { DatePipe } from '@angular/common';
 @Component({
   selector: 'app-savings',
   standalone: true,
-  imports: [AmountComponent, RowMenuComponent, IconComponent, DialogDirective, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, SavingsSliderComponent, DatePipe, FormsModule],
+  imports: [LoadErrorComponent, AmountComponent, RowMenuComponent, IconComponent, DialogDirective, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, SavingsSliderComponent, DatePipe, FormsModule],
   templateUrl: './savings.component.html'
 })
 export class SavingsComponent implements OnInit {
@@ -36,7 +37,8 @@ export class SavingsComponent implements OnInit {
   protected readonly transactions = signal<Transaction[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly isLoading = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
 
   // Filter & Sort State
   protected readonly timeframeFilter = signal<string>('ALL');
@@ -234,6 +236,7 @@ export class SavingsComponent implements OnInit {
   }
 
   loadData(): void {
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.apiService.getTransactions().subscribe({
       next: (res) => {
@@ -244,7 +247,7 @@ export class SavingsComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Failed to load savings transactions:', err);
+        console.warn('Failed to load savings transactions:', err); this.loadFailed.set(true);
         this.isLoading.set(false);
       }
     });
@@ -258,7 +261,7 @@ export class SavingsComponent implements OnInit {
           }
         }
       },
-      error: (err) => console.warn('Failed to load accounts:', err)
+      error: (err) => { console.warn('Failed to load accounts:', err); this.loadFailed.set(true); }
     });
 
     this.apiService.getSavingCategories().subscribe({

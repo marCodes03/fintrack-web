@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -14,7 +15,7 @@ import { AccountSliderComponent } from './account-slider.component';
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [AmountComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, AccountSliderComponent, FormsModule],
+  imports: [LoadErrorComponent, AmountComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, AccountSliderComponent, FormsModule],
   templateUrl: './accounts.component.html'
 })
 export class AccountsComponent implements OnInit {
@@ -26,7 +27,8 @@ export class AccountsComponent implements OnInit {
   protected readonly accounts = signal<Account[]>([]);
   protected readonly accountTypes = signal<RefAccountType[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly isLoading = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
 
   // Filter & Sort State
   protected readonly filterType = signal<string>('ALL');
@@ -95,6 +97,7 @@ export class AccountsComponent implements OnInit {
   }
 
   loadAccounts(): void {
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.apiService.getAccounts().subscribe({
       next: (res) => {
@@ -104,7 +107,7 @@ export class AccountsComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Failed to load accounts:', err);
+        console.warn('Failed to load accounts:', err); this.loadFailed.set(true);
         this.isLoading.set(false);
       }
     });

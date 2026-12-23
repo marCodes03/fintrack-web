@@ -6,6 +6,9 @@
   <main id="main-content" tabindex="-1" class="relative flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-8 space-y-8">
     <h1 class="sr-only">Dashboard</h1>
     <p class="sr-only" role="status">{{ isLoadingDashboard() || isLoadingTransactions() ? 'Loading dashboard' : 'Dashboard loaded' }}</p>
+    @if (loadFailed()) {
+      <app-load-error message="We couldn't load your data." (retry)="loadData()" />
+    } @else {
 
     <!-- Hero / Stats Grid -->
     <div class="fade-on-load grid grid-cols-1 md:grid-cols-3 gap-6" [attr.aria-busy]="isLoadingDashboard()">
@@ -432,6 +435,7 @@
         </table>
       </div>
     </div>
+    }
   </main>
 </div>
 

@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -17,7 +18,7 @@ import { DatePipe } from '@angular/common';
 @Component({
   selector: 'app-expenses',
   standalone: true,
-  imports: [AmountComponent, RowMenuComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, ExpenseSliderComponent, DatePipe, FormsModule],
+  imports: [LoadErrorComponent, AmountComponent, RowMenuComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, ExpenseSliderComponent, DatePipe, FormsModule],
   templateUrl: './expenses.component.html'
 })
 export class ExpensesComponent implements OnInit {
@@ -37,7 +38,8 @@ export class ExpensesComponent implements OnInit {
   protected readonly expenseCategories = signal<RefExpenseCategory[]>([]);
   protected readonly budgetPlans = signal<BudgetPlan[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly isLoading = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
 
   // Filter & Sort State
   protected readonly timeframeFilter = signal<string>('ALL');
@@ -200,6 +202,7 @@ export class ExpensesComponent implements OnInit {
   }
 
   loadData(): void {
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.apiService.getTransactions().subscribe({
       next: (res) => {
@@ -210,7 +213,7 @@ export class ExpensesComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Failed to load expense transactions:', err);
+        console.warn('Failed to load expense transactions:', err); this.loadFailed.set(true);
         this.isLoading.set(false);
       }
     });
@@ -224,7 +227,7 @@ export class ExpensesComponent implements OnInit {
           }
         }
       },
-      error: (err) => console.warn('Failed to load accounts:', err)
+      error: (err) => { console.warn('Failed to load accounts:', err); this.loadFailed.set(true); }
     });
 
     this.apiService.getExpenseCategories().subscribe({

@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -11,7 +12,7 @@ import { HeaderComponent } from '../header/header.component';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [AmountComponent, IconComponent, ResetPasswordComponent, HeaderComponent, DatePipe, RouterLink],
+  imports: [LoadErrorComponent, AmountComponent, IconComponent, ResetPasswordComponent, HeaderComponent, DatePipe, RouterLink],
   templateUrl: './dashboard.component.html'
 })
 export class DashboardComponent implements OnInit {
@@ -28,7 +29,8 @@ export class DashboardComponent implements OnInit {
   protected readonly monthlySavingsGoal = signal<number>(0);
   protected readonly isResetModalOpen = signal<boolean>(false);
   protected readonly isLoadingTransactions = signal<boolean>(true);
-  protected readonly isLoadingDashboard = signal<boolean>(true);
+  protected readonly isLoadingDashboard = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
   /** Group breakdown is collapsed on phones to keep the page short */
   protected readonly analyticsOpen = signal<boolean>(false);
 
@@ -261,6 +263,10 @@ export class DashboardComponent implements OnInit {
       error: () => this.dbStatus.set('Database unavailable')
     });
 
+    this.loadData();
+  }
+
+  loadData(): void {
     const userId = this.authService.currentUser()?.id;
 
     let pendingCalls = 3;
@@ -273,6 +279,7 @@ export class DashboardComponent implements OnInit {
 
     this.isLoadingTransactions.set(true);
     this.isLoadingDashboard.set(true);
+    this.loadFailed.set(false);
 
     this.apiService.getTransactions().subscribe({
       next: (res) => {
@@ -283,7 +290,7 @@ export class DashboardComponent implements OnInit {
         checkDashboardLoading();
       },
       error: (err) => {
-        console.warn('Failed to load transactions:', err);
+        console.warn('Failed to load transactions:', err); this.loadFailed.set(true);
         this.isLoadingTransactions.set(false);
         checkDashboardLoading();
       }
@@ -297,7 +304,7 @@ export class DashboardComponent implements OnInit {
         checkDashboardLoading();
       },
       error: (err) => {
-        console.warn('Failed to load accounts:', err);
+        console.warn('Failed to load accounts:', err); this.loadFailed.set(true);
         checkDashboardLoading();
       }
     });
@@ -310,7 +317,7 @@ export class DashboardComponent implements OnInit {
         checkDashboardLoading();
       },
       error: (err) => {
-        console.warn('Failed to load budget plans:', err);
+        console.warn('Failed to load budget plans:', err); this.loadFailed.set(true);
         checkDashboardLoading();
       }
     });

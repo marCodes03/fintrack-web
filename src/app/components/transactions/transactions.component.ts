@@ -1,3 +1,4 @@
+import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -17,7 +18,7 @@ import { DatePipe } from '@angular/common';
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountComponent, RowMenuComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, TransactionSliderComponent, DatePipe, FormsModule],
+  imports: [LoadErrorComponent, AmountComponent, RowMenuComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, TransactionSliderComponent, DatePipe, FormsModule],
   templateUrl: './transactions.component.html'
 })
 export class TransactionsComponent implements OnInit {
@@ -35,7 +36,8 @@ export class TransactionsComponent implements OnInit {
   protected readonly transactions = signal<Transaction[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
-  protected readonly isLoading = signal<boolean>(true);
+  protected readonly isLoading = signal<boolean>(true);
+  protected readonly loadFailed = signal<boolean>(false);
   protected readonly Math = Math;
 
   // Filter & Sort State
@@ -216,6 +218,7 @@ export class TransactionsComponent implements OnInit {
   }
 
   loadData(): void {
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.apiService.getTransactions().subscribe({
       next: (res) => {
@@ -225,7 +228,7 @@ export class TransactionsComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Failed to load transactions:', err);
+        console.warn('Failed to load transactions:', err); this.loadFailed.set(true);
         this.isLoading.set(false);
       }
     });
@@ -241,7 +244,8 @@ export class TransactionsComponent implements OnInit {
             }
           }
         }
-      }
+      },
+      error: (err) => { console.warn('Failed to load accounts:', err); this.loadFailed.set(true); }
     });
   }
 
