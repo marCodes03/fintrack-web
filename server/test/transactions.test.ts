@@ -43,6 +43,11 @@ describe('validation (POST)', () => {
     ['title too long', { description: 'x'.repeat(201) }, 'Enter a title.'],
     ['account missing', { accountId: undefined }, 'Choose an account.'],
     ['date invalid', { expenseDate: 'tomorrow' }, 'Enter a valid date.'],
+    ['date that does not exist', { expenseDate: '2026-02-31' }, 'Enter a valid date.'],
+    ['title with a NUL character', { description: 'a\u0000b' }, 'Enter a title.'],
+    ['category with a NUL character', { category: 'a\u0000b' }, 'Choose a category.'],
+    ['account ID with a NUL character', { accountId: 'a\u0000b' }, 'Choose an account.'],
+    ['request id with a NUL character', { clientRequestId: 'request\u00000001' }, 'Invalid request ID.'],
     ['expense type invalid', { expenseType: 'SOMETIMES' }, 'Choose fixed or variable.'],
     ['request id too short', { clientRequestId: 'abc' }, 'Invalid request ID.'],
     ['transfer without destination', { type: 'TRANSFER' }, 'Choose two different accounts.'],
@@ -251,5 +256,24 @@ describe('a repeated request ID with different details (A3)', () => {
     expect(await prisma.transaction.count()).toBe(1);
     const kept = Number((await prisma.transaction.findFirstOrThrow()).amount);
     expect(await bal(bank)).toBe(1000 - kept);
+  });
+});
+
+describe('small validation fixes (B)', () => {
+  it('a title or category equal to the stored one is not checked again', async () => {
+    const t = (await post(user, expense())).body.data;
+    // Simulate an old record that today's rules would refuse.
+    await prisma.transaction.update({ where: { id: t.id }, data: { description: 'x'.repeat(250), category: '' } });
+    const res = await put(user, t.id, { description: 'x'.repeat(250), category: '', amount: 100 });
+    expect(res.status).toBe(200);
+    const bad = await put(user, t.id, { description: 'y'.repeat(250) });
+    expect(bad.status).toBe(400);
+  });
+
+  it('PUT rejects NUL characters and dates that do not exist', async () => {
+    const t = (await post(user, expense())).body.data;
+    for (const body of [{ description: 'a\u0000b' }, { category: 'a\u0000b' }, { accountId: 'a\u0000b' }, { expenseDate: '2026-02-31' }]) {
+      expect((await put(user, t.id, body)).status).toBe(400);
+    }
   });
 });

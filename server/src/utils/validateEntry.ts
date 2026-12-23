@@ -52,11 +52,13 @@ const PAIR_MSG = 'Choose two different accounts.';
 const DATE_MSG = 'Enter a valid date.';
 const EXPENSE_TYPE_MSG = 'Choose fixed or variable.';
 
+/** Postgres refuses text with a NUL character, which would surface as a 500. */
+const hasNul = (v: unknown): boolean => typeof v === 'string' && v.includes('\u0000');
 const isBlank = (v: unknown): boolean => v === undefined || v === null || v === '';
 const moves = (type: string): boolean => type === 'TRANSFER' || type === 'SAVINGS';
 
 function readTitle(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string' || hasNul(raw)) return null;
   const t = raw.trim();
   return t.length >= 1 && t.length <= 200 ? t : null;
 }
@@ -66,13 +68,18 @@ function readDate(raw: unknown): Date | null | undefined {
   if (typeof raw !== 'string') return undefined;
   if (!/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(raw)) return undefined;
   const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? undefined : d;
+  if (Number.isNaN(d.getTime())) return undefined;
+  // JavaScript rolls 2026-02-31 over to March 3rd: a day that doesn't exist is refused instead.
+  const [y, m, day] = raw.slice(0, 10).split('-').map(Number);
+  const check = new Date(Date.UTC(y, m - 1, day));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== day) return undefined;
+  return d;
 }
 
 /** Optional text, 8-64 characters. */
 export function readClientRequestId(raw: unknown): Validated<string | null> {
   if (isBlank(raw)) return { ok: true, value: null };
-  if (typeof raw !== 'string' || raw.length < 8 || raw.length > 64) return fail('Invalid request ID.');
+  if (typeof raw !== 'string' || raw.length < 8 || raw.length > 64 || hasNul(raw)) return fail('Invalid request ID.');
   return { ok: true, value: raw };
 }
 
@@ -97,12 +104,12 @@ export function validateCreate(body: Record<string, unknown>): Validated<CreateF
   if (description === null) return fail(TITLE_MSG);
 
   const accountId = body['accountId'];
-  if (typeof accountId !== 'string' || accountId === '') return fail(ACCOUNT_MSG);
+  if (typeof accountId !== 'string' || accountId === '' || hasNul(accountId)) return fail(ACCOUNT_MSG);
 
   let toAccountId: string | null = null;
   if (moves(type)) {
     const to = body['toAccountId'];
-    if (typeof to !== 'string' || to === '' || to === accountId) return fail(PAIR_MSG);
+    if (typeof to !== 'string' || to === '' || to === accountId || hasNul(to)) return fail(PAIR_MSG);
     toAccountId = to;
   }
 
@@ -118,7 +125,7 @@ export function validateCreate(body: Record<string, unknown>): Validated<CreateF
   }
 
   const category = body['category'];
-  if (!isBlank(category) && typeof category !== 'string') return fail('Choose a category.');
+  if ((!isBlank(category) && typeof category !== 'string') || hasNul(category)) return fail('Choose a category.');
 
   const requestId = readClientRequestId(body['clientRequestId']);
   if (!requestId.ok) return requestId;
@@ -142,6 +149,8 @@ export interface StoredEntry {
   transferFee: number;
   accountId: string | null;
   toAccountId: string | null;
+  description: string;
+  category: string;
 }
 
 /**
@@ -152,14 +161,15 @@ export function validatePatch(body: Record<string, unknown>, stored: StoredEntry
   const patch: EntryPatch = {};
   const sent = (k: string): boolean => body[k] !== undefined;
 
-  if (sent('description')) {
+  // Title and category equal to the stored ones are not checked again (an old record may not meet today's rules).
+  if (sent('description') && body['description'] !== stored.description) {
     const description = readTitle(body['description']);
     if (description === null) return fail(TITLE_MSG);
     patch.description = description;
   }
 
-  if (sent('category')) {
-    if (typeof body['category'] !== 'string' || body['category'] === '') return fail('Choose a category.');
+  if (sent('category') && body['category'] !== stored.category) {
+    if (typeof body['category'] !== 'string' || body['category'] === '' || hasNul(body['category'])) return fail('Choose a category.');
     patch.category = body['category'] as string;
   }
 
@@ -185,7 +195,7 @@ export function validatePatch(body: Record<string, unknown>, stored: StoredEntry
   const readAccount = (k: 'accountId' | 'toAccountId'): string | null | undefined => {
     if (!sent(k)) return undefined;
     const v = body[k];
-    return isBlank(v) ? null : typeof v === 'string' ? v : undefined;
+    return isBlank(v) ? null : typeof v === 'string' && !hasNul(v) ? v : undefined;
   };
   const accountId = readAccount('accountId');
   if (sent('accountId')) {

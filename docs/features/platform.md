@@ -20,7 +20,7 @@ Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma
 
 ## Database and migrations
 - Prisma with `DATABASE_URL` (pooled) and `DIRECT_URL` (direct, for migrations), for Supabase.
-- Migrations: `init`, `add_reviews` and `add_email_verified`.
+- Migrations: `init`, `add_reviews`, `add_email_verified` and `archive_accounts_and_request_ids` (adds `Account.archivedAt`, `Transaction.clientRequestId`, a unique index on `(userId, clientRequestId)` and date indexes; additive only).
 - Safety rules: `.agents/skills/db-safeguard/SKILL.md`. No `db push` on production, and schema changes must be additive.
 - Seed script: `server/prisma/seed.js`.
 - Tests: `cd server && npm test` (Vitest + Supertest) against the local `fintrack_test` database. Start Postgres with `docker compose up -d` (host port 5433) and create `fintrack_test` and `fintrack_migrations` once with `docker exec fintrack-postgres createdb -U fintrack <name>`. The setup refuses any non-local database or any name not ending in `_test`. Write migrations with `npm run migrate:local -- <name>`, never `migrate dev` (D-047).

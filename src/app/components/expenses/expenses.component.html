@@ -222,7 +222,7 @@
 </div>
 
 <!-- Standalone Expense Slider Component -->
-<app-expense-slider [isOpen]="isSliderOpen()" [accounts]="accounts()" [categories]="expenseCategories()"
+<app-expense-slider [isOpen]="isSliderOpen()" [accounts]="sliderAccounts()" [categories]="expenseCategories()"
   [isEditMode]="isEditMode()" [editingId]="editingTransactionId()" [description]="description" [amount]="amount"
   [category]="category" [accountId]="accountId" [expenseType]="expenseType" [expenseDate]="expenseDate" (close)="closeSlider()" (saved)="onSaved()" (stale)="loadData()">
 </app-expense-slider>

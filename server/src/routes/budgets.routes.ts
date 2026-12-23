@@ -146,7 +146,7 @@ router.get('/budget-goals', requireAuth, async (req: Request, res: Response) => 
 
 router.put('/budget-goals', requireAuth, async (req: Request, res: Response) => {
   const userId = req.userId as string;
-  const { groups } = req.body;
+  const { groups } = req.body ?? {};
   const invalid = validateGoalGroups(groups);
   if (invalid) {
     res.status(400).json({ success: false, message: invalid });

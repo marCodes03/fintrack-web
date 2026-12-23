@@ -69,6 +69,11 @@ describe('list, archive and restore', () => {
     expect((await row(theirs.id)).archivedAt).toBeNull();
   });
 
+  it('refuses an account name with a NUL character', async () => {
+    const res = await call('post', user, '/api/accounts', { name: 'a\u0000b', type: 'BANK' });
+    expect(res.status).toBe(400);
+  });
+
   it('refuses to archive an account that still has money, to the centavo', async () => {
     const a = await makeAccount(user.id, { balance: 0.01 });
     const res = await call('delete', user, `/api/accounts/${a.id}`);

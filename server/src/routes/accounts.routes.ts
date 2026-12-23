@@ -21,7 +21,7 @@ const BALANCE_CHANGED_MSG = 'This account changed since you opened it. Check the
 const TYPE_SWITCH_MSG = "Set the balance to zero before changing this account's type.";
 
 const readName = (raw: unknown): string | null => {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string' || raw.includes('\u0000')) return null;
   const t = raw.trim();
   return t.length >= 1 && t.length <= 60 ? t : null;
 };

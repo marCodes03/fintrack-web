@@ -119,6 +119,11 @@ describe('PUT /api/budget-goals', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('answers 400, not 500, when the request has no body', async () => {
+    const res = await request(app).put('/api/budget-goals').set('Cookie', user.cookie).set(CSRF_HEADERS);
+    expect(res.status).toBe(400);
+  });
+
   it('rejects totals of 99 and 101', async () => {
     for (const total of [99, 101]) {
       const res = await put([{ name: 'A', percentage: total - 50, categories: [] }, { name: 'B', percentage: 50, categories: [] }]);

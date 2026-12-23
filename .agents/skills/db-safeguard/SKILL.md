@@ -39,6 +39,6 @@ Before running any Prisma commands, walk through this checklist:
 
 ## 3. Safe Deployment Procedure
 
-1. **Local Test**: Run `npx prisma migrate dev --name <migration_name>` on your local test environment first.
+1. **Local Test**: Run `cd server && npm run migrate:local -- <migration_name>`. It writes the migration SQL from a local shadow database (`..._migrations`, localhost only). Never run `prisma migrate dev`: with the normal `.env` it can offer to reset the database it points to (D-047).
 2. **Review SQL**: Inspect the generated SQL file under `prisma/migrations/` to ensure no `DROP` statement is present unless explicitly expected.
 3. **Staging / Prod Deployment**: Use `npx prisma migrate deploy` in the deployment pipeline. This applies migrations sequentially without interactive prompts or risk of data destruction.

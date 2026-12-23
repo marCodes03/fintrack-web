@@ -67,7 +67,7 @@
               <option value="">Choose an account</option>
             }
             @for (acc of accounts; track acc.id) {
-              <option [value]="acc.id">{{ acc.name }} ({{ acc.balance | maskedAmount }}) [{{ acc.type }}]</option>
+              <option [value]="acc.id">{{ acc.name }} ({{ acc.type === 'CREDIT' ? ((0 - acc.balance) | maskedAmount) + ' owed' : (acc.balance | maskedAmount) }}) [{{ acc.type }}]</option>
             } @empty {
               <option value="" disabled>No accounts yet. Add one on the Accounts page first</option>
             }

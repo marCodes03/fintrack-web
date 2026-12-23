@@ -94,7 +94,7 @@
               <option value="">Choose an account</option>
             }
             @for (acc of accounts; track acc.id) {
-              <option [value]="acc.id">{{ acc.name }} ({{ acc.balance | maskedAmount }}) [{{ acc.type }}]</option>
+              <option [value]="acc.id">{{ acc.name }} ({{ acc.type === 'CREDIT' ? ((0 - acc.balance) | maskedAmount) + ' owed' : (acc.balance | maskedAmount) }}) [{{ acc.type }}]</option>
             }
           </select>
           @if (fieldErrors()['f5']) {
@@ -111,7 +111,7 @@
                 <option value="">Choose an account</option>
               }
               @for (acc of accounts; track acc.id) {
-                <option [value]="acc.id">{{ acc.name }} ({{ acc.balance | maskedAmount }})</option>
+                <option [value]="acc.id">{{ acc.name }} ({{ acc.type === 'CREDIT' ? ((0 - acc.balance) | maskedAmount) + ' owed' : (acc.balance | maskedAmount) }})</option>
               }
             </select>
           @if (fieldErrors()['f6']) {

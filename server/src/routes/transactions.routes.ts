@@ -127,7 +127,8 @@ router.put('/:id', requireCurrentClient, async (req: Request, res: Response) => 
     }
     const parsed = validatePatch(body, {
       type: existing.type, amount: existing.amount, transferFee: existing.transferFee,
-      accountId: existing.accountId, toAccountId: existing.toAccountId
+      accountId: existing.accountId, toAccountId: existing.toAccountId,
+      description: existing.description, category: existing.category
     });
     if (!parsed.ok) {
       res.status(400).json({ success: false, message: parsed.message });
@@ -148,7 +149,7 @@ router.put('/:id', requireCurrentClient, async (req: Request, res: Response) => 
         res.status(400).json({ success: false, message: "The type can't change after saving." });
         return;
       }
-      const parsed = validatePatch(body, asMoney(old));
+      const parsed = validatePatch(body, { ...asMoney(old), description: old.description, category: old.category });
       if (!parsed.ok) {
         res.status(400).json({ success: false, message: parsed.message });
         return;

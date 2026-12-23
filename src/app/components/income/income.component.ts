@@ -1,3 +1,4 @@
+import { pickerAccounts } from '../../shared/picker-accounts';
 import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
@@ -36,6 +37,11 @@ export class IncomeComponent implements OnInit {
   protected readonly transactions = signal<Transaction[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly allAccounts = signal<Account[]>([]);
+  /** Accounts the edit form offers: the active ones plus the archived one the edited record uses. */
+  protected readonly sliderAccounts = computed(() => {
+    const tx = this.isEditMode() ? this.transactions().find(t => t.id === this.editingTransactionId()) : undefined;
+    return tx ? pickerAccounts(this.accounts(), this.allAccounts(), [tx.accountId, tx.toAccountId]) : this.accounts();
+  });
   protected readonly incomeCategories = signal<RefIncomeCategory[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
   protected readonly isLoading = signal<boolean>(true);
