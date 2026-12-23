@@ -26,6 +26,24 @@ export function readMoney(raw: unknown): number | null {
   return Number.isFinite(n) && n <= MAX_AMOUNT ? n : null;
 }
 
+const SIGNED_MONEY_TEXT = /^-?\d+(\.\d{1,2})?$/;
+
+/** Like readMoney, but may be negative (a credit card balance is negative while money is owed). */
+export function readSignedMoney(raw: unknown): number | null {
+  let text: string;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return null;
+    text = String(raw);
+  } else if (typeof raw === 'string') {
+    text = raw.trim();
+  } else {
+    return null;
+  }
+  if (!SIGNED_MONEY_TEXT.test(text)) return null;
+  const n = Number(text);
+  return Number.isFinite(n) && Math.abs(n) <= MAX_AMOUNT ? n : null;
+}
+
 const AMOUNT_MSG = 'Enter an amount above 0, with up to 2 decimals.';
 const FEE_MSG = 'Enter a fee of 0 or more.';
 const TITLE_MSG = 'Enter a title.';
