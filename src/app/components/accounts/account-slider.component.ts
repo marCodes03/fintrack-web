@@ -27,6 +27,8 @@ export class AccountSliderComponent implements OnChanges {
 
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<void>();
+  /** The balance changed on the server since this form opened: the page should reload the accounts. */
+  @Output() stale = new EventEmitter<void>();
 
   protected localName = '';
   protected localType = 'CASH';
@@ -68,14 +70,20 @@ export class AccountSliderComponent implements OnChanges {
       this.fieldErrors.set({});
 
     const entered = this.localBalance || 0;
-    const payload = {
-      name: this.localName.trim(),
-      type: this.localType,
-      balance: this.localType === 'CREDIT' ? 0 - entered : entered,
-      currency: 'PHP'
-    };
+    const signed = this.localType === 'CREDIT' ? 0 - entered : entered;
 
     if (this.isEditMode && this.editingId) {
+      // Send the balance only when the person changed it, with the one they saw as expectedBalance.
+      // A rename alone must never move money or record an adjustment.
+      const stored = this.balance ?? 0;
+      const payload: { name: string; type: string; balance?: number; expectedBalance?: number } = {
+        name: this.localName.trim(),
+        type: this.localType
+      };
+      if (Math.round(signed * 100) !== Math.round(stored * 100)) {
+        payload.balance = signed;
+        payload.expectedBalance = stored;
+      }
       this.http.put(`${this.apiService.apiUrl}/accounts/${this.editingId}`, payload).subscribe({
         next: () => {
           this.isLoading.set(false);
@@ -85,9 +93,12 @@ export class AccountSliderComponent implements OnChanges {
         error: (err) => {
           this.isLoading.set(false);
           this.errorMessage.set(err.error?.message || "Failed to save account details. Let's try that again.");
+          // The balance moved since the form opened: reload the accounts so the next try starts from the real number.
+          if (err.error?.code === 'BALANCE_CHANGED') this.stale.emit();
         }
       });
     } else {
+      const payload = { name: this.localName.trim(), type: this.localType, balance: signed, currency: 'PHP' };
       this.http.post(`${this.apiService.apiUrl}/accounts`, payload).subscribe({
         next: () => {
           this.isLoading.set(false);

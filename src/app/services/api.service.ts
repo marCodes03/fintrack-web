@@ -32,6 +32,7 @@ export interface Account {
   createdDate?: string;
   updatedDate?: string;
   userId?: string;
+  archivedAt?: string | null;
 }
 
 export interface BudgetPlanItem {
@@ -141,8 +142,10 @@ export class ApiService {
     return this.http.get<{ success: boolean; data: Transaction[] }>(`${this.baseUrl}/transactions`);
   }
 
-  getAccounts(): Observable<{ success: boolean; data: Account[] }> {
-    return this.http.get<{ success: boolean; data: Account[] }>(`${this.baseUrl}/accounts`);
+  /** Active accounts. Pass true to include archived ones, for pages that show names on old records. */
+  getAccounts(includeArchived = false): Observable<{ success: boolean; data: Account[] }> {
+    return this.http.get<{ success: boolean; data: Account[] }>(`${this.baseUrl}/accounts`,
+      includeArchived ? { params: { includeArchived: 'true' } } : {});
   }
 
   getBudgetPlans(): Observable<{ success: boolean; data: BudgetPlan[] }> {

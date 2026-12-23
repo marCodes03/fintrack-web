@@ -1,4 +1,5 @@
 import { LoadErrorComponent } from '../../shared/load-error.component';
+import { DialogDirective } from '../../shared/dialog.directive';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
 import { Component, signal, inject, OnInit, computed } from '@angular/core';
@@ -9,13 +10,12 @@ import { ApiService, Account, RefAccountType } from '../../services/api.service'
 import { AuthService } from '../../services/auth.service';
 import { HeaderComponent } from '../header/header.component';
 import { ResetPasswordComponent } from '../auth/reset-password/reset-password.component';
-import { ConfirmDeleteModalComponent } from '../confirm-delete-modal/confirm-delete-modal.component';
 import { AccountSliderComponent } from './account-slider.component';
 
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [LoadErrorComponent, AmountComponent, IconComponent, HeaderComponent, ResetPasswordComponent, ConfirmDeleteModalComponent, AccountSliderComponent, FormsModule],
+  imports: [LoadErrorComponent, DialogDirective, AmountComponent, IconComponent, HeaderComponent, ResetPasswordComponent, AccountSliderComponent, FormsModule],
   templateUrl: './accounts.component.html'
 })
 export class AccountsComponent implements OnInit {
@@ -33,6 +33,7 @@ export class AccountsComponent implements OnInit {
   // Filter & Sort State
   protected readonly filterType = signal<string>('ALL');
   protected readonly sortBy = signal<string>('updatedDate_desc');
+  protected readonly showArchived = signal<boolean>(false);
 
   // Slider State
   protected readonly isSliderOpen = signal<boolean>(false);
@@ -48,7 +49,7 @@ export class AccountsComponent implements OnInit {
 
   // Computed filtered & sorted accounts list
   protected readonly filteredAccounts = computed(() => {
-    let list = [...this.accounts()];
+    let list = this.accounts().filter(acc => this.showArchived() || !acc.archivedAt);
 
     const typeFilter = this.filterType();
     if (typeFilter !== 'ALL') {
@@ -99,10 +100,14 @@ export class AccountsComponent implements OnInit {
   loadAccounts(): void {
     this.loadFailed.set(false);
     this.isLoading.set(true);
-    this.apiService.getAccounts().subscribe({
+    this.apiService.getAccounts(true).subscribe({
       next: (res) => {
         if (res.success) {
           this.accounts.set(res.data);
+          // If a form is open, show the balance as it is now.
+          const open = this.editingAccountId();
+          const fresh = open ? res.data.find(a => a.id === open) : undefined;
+          if (fresh) this.balance = fresh.balance;
         }
         this.isLoading.set(false);
       },
@@ -160,12 +165,12 @@ export class AccountsComponent implements OnInit {
     this.loadAccounts();
   }
 
-  handleDeleteAccount(account: Account): void {
+  handleArchiveAccount(account: Account): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
-    if (account.balance !== 0) {
-      this.errorMessage.set('We cannot delete an account that still has funds. Please transfer or withdraw the remaining balance first!');
+    if (Math.round(account.balance * 100) !== 0) {
+      this.errorMessage.set("We can't archive an account that still has funds. Move or withdraw the remaining balance first.");
       return;
     }
 
@@ -173,7 +178,7 @@ export class AccountsComponent implements OnInit {
     this.isDeleteModalOpen.set(true);
   }
 
-  executeDelete(): void {
+  executeArchive(): void {
     const account = this.accountToDelete();
     if (!account) return;
 
@@ -181,14 +186,28 @@ export class AccountsComponent implements OnInit {
     this.http.delete(`${this.apiService.apiUrl}/accounts/${account.id}`).subscribe({
       next: () => {
         this.isLoading.set(false);
-        this.successMessage.set('Account deleted. All clean!');
+        this.successMessage.set('Account archived. You can restore it any time.');
         this.closeDeleteModal();
         this.loadAccounts();
       },
       error: (err) => {
         this.isLoading.set(false);
-        this.errorMessage.set(err.error?.message || "Failed to delete account. Let's try that again.");
+        this.errorMessage.set(err.error?.message || "Failed to archive the account. Let's try that again.");
         this.closeDeleteModal();
+      }
+    });
+  }
+
+  restoreAccount(account: Account): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.http.post(`${this.apiService.apiUrl}/accounts/${account.id}/restore`, {}).subscribe({
+      next: () => {
+        this.successMessage.set(`${account.name} is back.`);
+        this.loadAccounts();
+      },
+      error: (err) => {
+        this.errorMessage.set(err.error?.message || "Failed to restore the account. Let's try that again.");
       }
     });
   }

@@ -36,6 +36,7 @@ export class ExpensesComponent implements OnInit {
 
   protected readonly transactions = signal<Transaction[]>([]);
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly allAccounts = signal<Account[]>([]);
   protected readonly expenseCategories = signal<RefExpenseCategory[]>([]);
   protected readonly budgetPlans = signal<BudgetPlan[]>([]);
   protected readonly isResetModalOpen = signal<boolean>(false);
@@ -219,12 +220,15 @@ export class ExpensesComponent implements OnInit {
       }
     });
 
-    this.apiService.getAccounts().subscribe({
+    this.apiService.getAccounts(true).subscribe({
       next: (res) => {
         if (res.success) {
-          this.accounts.set(res.data);
-          if (res.data.length > 0 && !this.accountId) {
-            this.accountId = res.data[0].id;
+          // Names come from every account; pickers offer only the active ones.
+          this.allAccounts.set(res.data);
+          const active = res.data.filter(a => !a.archivedAt);
+          this.accounts.set(active);
+          if (active.length > 0 && !this.accountId) {
+            this.accountId = active[0].id;
           }
         }
       },
@@ -254,8 +258,8 @@ export class ExpensesComponent implements OnInit {
 
   getAccountName(accountId: string | undefined): string {
     if (!accountId) return 'N/A';
-    const acc = this.accounts().find(a => a.id === accountId);
-    return acc ? acc.name : 'Unknown Account';
+    const acc = this.allAccounts().find(a => a.id === accountId);
+    return acc ? acc.name : 'Deleted account';
   }
 
   openCreateSlider(): void {

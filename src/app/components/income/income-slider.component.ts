@@ -1,3 +1,4 @@
+import { newRequestId } from '../../shared/request-id';
 import { Component, Input, Output, EventEmitter, inject, signal, OnChanges, SimpleChanges } from '@angular/core';
 import { DialogDirective } from '../../shared/dialog.directive';
 import { HttpClient } from '@angular/common/http';
@@ -48,8 +49,12 @@ export class IncomeSliderComponent implements OnChanges {
     setTimeout(() => document.getElementById('income-slider-' + first)?.focus());
   }
 
+  /** One ID per new record, kept across retries so a repeated save cannot create a second record. */
+  private requestId: string | null = null;
+
   ngOnChanges(changes: SimpleChanges): void {
     if (this.isOpen) {
+      if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
       this.localDescription = this.description;
       this.localAmount = this.amount;
       this.localCategory = this.category || (this.categories.length > 0 ? this.categories[0].name : '');
@@ -96,8 +101,9 @@ export class IncomeSliderComponent implements OnChanges {
         }
       });
     } else {
-      this.http.post(`${this.apiService.apiUrl}/transactions`, payload).subscribe({
+      this.http.post(`${this.apiService.apiUrl}/transactions`, { ...payload, clientRequestId: this.requestId }).subscribe({
         next: () => {
+          this.requestId = null;
           this.isLoading.set(false);
           this.saved.emit();
           this.close.emit();

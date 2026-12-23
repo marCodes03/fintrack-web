@@ -45,6 +45,11 @@
             <option value="E_WALLET">E-Wallet</option>
           </select>
 
+          <label class="inline-flex items-center gap-2 min-h-11 md:min-h-0 text-sm font-semibold text-text-body cursor-pointer">
+            <input type="checkbox" class="rounded border-input-border bg-input-bg text-accent-emerald w-5 h-5" [checked]="showArchived()" (change)="showArchived.set($any($event.target).checked)">
+            Show archived
+          </label>
+
           <!-- Sort By -->
           <select aria-label="Sort accounts" [ngModel]="sortBy()" (ngModelChange)="onSortByChange($event)"
             class="bg-input-bg border border-input-border rounded-xl px-3 py-1.5 text-base text-input-text focus:outline-none focus:border-accent-emerald">
@@ -78,7 +83,7 @@
           }
         } @else {
           @for (acc of filteredAccounts(); track acc.id) {
-            <div animate.enter="fade-enter" class="bg-surface-card border border-border-subtle rounded-xl p-5 flex flex-col justify-between hover:border-border-strong transition-[border-color,background-color,box-shadow] group relative overflow-hidden">
+            <div animate.enter="fade-enter" [class.opacity-60]="acc.archivedAt" class="bg-surface-card border border-border-subtle rounded-xl p-5 flex flex-col justify-between hover:border-border-strong transition-[border-color,background-color,box-shadow] group relative overflow-hidden">
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-3">
                   <div class="h-10 w-10 rounded-xl flex items-center justify-center font-bold text-lg"
@@ -90,7 +95,9 @@
                     <app-icon [name]="acc.type === 'CASH' ? 'banknote' : (acc.type === 'BANK' ? 'landmark' : (acc.type === 'CREDIT' ? 'credit-card' : (acc.type === 'SAVINGS' ? 'wallet' : 'smartphone')))" class="text-lg"/>
                   </div>
                   <div>
-                    <h3 class="font-bold text-text-heading leading-tight">{{ acc.name }}</h3>
+                    <h3 class="font-bold text-text-heading leading-tight">{{ acc.name }}
+                      @if (acc.archivedAt) { <span class="ml-1 align-middle text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-surface-subtle text-text-muted border border-border-subtle">Archived</span> }
+                    </h3>
                     <span class="text-xs uppercase font-semibold text-text-muted tracking-wider">{{ acc.type }}</span>
                   </div>
                 </div>
@@ -104,12 +111,18 @@
 
               <!-- Action button bar -->
               <div class="mt-4 pt-3 border-t border-border-subtle flex items-center justify-end space-x-3">
-                <button type="button" (click)="startEdit(acc)" class="text-xs font-bold text-accent-emerald hover:opacity-80 transition-colors uppercase tracking-wider">
-                  Edit
-                </button>
-                <button type="button" (click)="handleDeleteAccount(acc)" class="text-xs font-bold text-accent-rose hover:opacity-80 transition-colors uppercase tracking-wider">
-                  Delete
-                </button>
+                @if (acc.archivedAt) {
+                  <button type="button" (click)="restoreAccount(acc)" class="text-xs font-bold text-accent-emerald hover:opacity-80 transition-colors uppercase tracking-wider">
+                    Restore
+                  </button>
+                } @else {
+                  <button type="button" (click)="startEdit(acc)" class="text-xs font-bold text-accent-emerald hover:opacity-80 transition-colors uppercase tracking-wider">
+                    Edit
+                  </button>
+                  <button type="button" (click)="handleArchiveAccount(acc)" class="text-xs font-bold text-accent-rose hover:opacity-80 transition-colors uppercase tracking-wider">
+                    Archive
+                  </button>
+                }
               </div>
             </div>
           } @empty {
@@ -137,18 +150,31 @@
   [type]="type"
   [balance]="balance"
   (close)="closeSlider()"
-  (saved)="onSaved()">
+  (saved)="onSaved()"
+  (stale)="loadAccounts()">
 </app-account-slider>
 
 @if (isResetModalOpen()) {
   <app-reset-password animate.leave="overlay-leave" class="block" (close)="closeResetModal()"></app-reset-password>
 }
 
-<app-confirm-delete-modal
-  [isOpen]="isDeleteModalOpen()"
-  [itemName]="accountToDelete()?.name ?? ''"
-  title="Delete Account"
-  description="To confirm deleting this account, please type 'delete' below."
-  (confirm)="executeDelete()"
-  (close)="closeDeleteModal()">
-</app-confirm-delete-modal>
+@if (isDeleteModalOpen()) {
+  <div animate.leave="overlay-leave" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div (click)="closeDeleteModal()" aria-hidden="true" class="fixed inset-0 scrim md:backdrop-blur-xs"></div>
+    <div appDialog aria-label="Archive account" (dialogClose)="closeDeleteModal()" class="relative bg-surface-card border border-border-subtle rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4 z-10">
+      <div>
+        <h2 class="text-lg font-bold text-text-heading">Archive "{{ accountToDelete()?.name }}"?</h2>
+        <p class="text-sm text-text-body mt-2">Archive this account? It will be hidden, and its history stays.</p>
+      </div>
+      <div class="flex items-center space-x-3 pt-2">
+        <button type="button" (click)="executeArchive()" [disabled]="isLoading()"
+          class="flex-1 bg-accent-rose hover:opacity-90 text-on-accent font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform] disabled:opacity-50 min-h-11">
+          Archive
+        </button>
+        <button type="button" (click)="closeDeleteModal()" class="bg-surface-subtle hover:bg-border-subtle text-text-body font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform] min-h-11">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+}

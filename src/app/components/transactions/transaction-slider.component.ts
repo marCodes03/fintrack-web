@@ -1,3 +1,4 @@
+import { newRequestId } from '../../shared/request-id';
 import { toLocalDate } from '../../shared/local-date';
 import { Component, Input, Output, EventEmitter, inject, signal, OnChanges, SimpleChanges } from '@angular/core';
 import { DialogDirective } from '../../shared/dialog.directive';
@@ -78,8 +79,12 @@ export class TransactionSliderComponent implements OnChanges {
     setTimeout(() => document.getElementById('transaction-slider-' + first)?.focus());
   }
 
+  /** One ID per new record, kept across retries so a repeated save cannot create a second record. */
+  private requestId: string | null = null;
+
   ngOnChanges(changes: SimpleChanges): void {
     if (this.isOpen) {
+      if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
       this.localType = this.type;
       this.localExpenseType = this.expenseType;
       this.localDescription = this.description;
@@ -197,8 +202,9 @@ export class TransactionSliderComponent implements OnChanges {
         }
       });
     } else {
-      this.http.post(`${this.apiService.apiUrl}/transactions`, payload).subscribe({
+      this.http.post(`${this.apiService.apiUrl}/transactions`, { ...payload, clientRequestId: this.requestId }).subscribe({
         next: () => {
+          this.requestId = null;
           this.isLoading.set(false);
           this.saved.emit();
           this.close.emit();
