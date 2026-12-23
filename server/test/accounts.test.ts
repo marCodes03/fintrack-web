@@ -57,6 +57,18 @@ describe('list, archive and restore', () => {
     expect((await row(b.id)).archivedAt).toBeNull();
   });
 
+  it('archives by POST /:id/archive as well as by DELETE, and 404s for another user', async () => {
+    const a = await makeAccount(user.id, { name: 'ByPost' });
+    const b = await makeAccount(user.id, { name: 'ByDelete' });
+    const theirs = await makeAccount(other.id);
+    expect((await call('post', user, `/api/accounts/${a.id}/archive`, {})).status).toBe(200);
+    expect((await call('delete', user, `/api/accounts/${b.id}`)).status).toBe(200);
+    expect((await row(a.id)).archivedAt).not.toBeNull();
+    expect((await row(b.id)).archivedAt).not.toBeNull();
+    expect((await call('post', user, `/api/accounts/${theirs.id}/archive`, {})).status).toBe(404);
+    expect((await row(theirs.id)).archivedAt).toBeNull();
+  });
+
   it('refuses to archive an account that still has money, to the centavo', async () => {
     const a = await makeAccount(user.id, { balance: 0.01 });
     const res = await call('delete', user, `/api/accounts/${a.id}`);

@@ -207,8 +207,8 @@ router.put('/:id', async (req: Request, res: Response) => {
   }
 });
 
-// DELETE /api/accounts/:id  (archives; the URL stays so older pages keep working)
-router.delete('/:id', async (req: Request, res: Response) => {
+// POST /api/accounts/:id/archive  (DELETE /:id does the same, see below)
+async function archiveAccount(req: Request, res: Response): Promise<void> {
   const id = req.params['id'] as string;
   const userId = req.userId as string;
   const tooMuch = 'Cannot archive an account with a non-zero balance.';
@@ -231,9 +231,13 @@ router.delete('/:id', async (req: Request, res: Response) => {
     });
     res.json({ success: true, message: 'Account archived.' });
   } catch (err) {
-    return sendError(err, res, 'Failed to archive account');
+    sendError(err, res, 'Failed to archive account');
   }
-});
+}
+// The web app uses POST: an API from before archiving answers 404 instead of deleting the account.
+router.post('/:id/archive', archiveAccount);
+// Kept for older open pages. It archives too.
+router.delete('/:id', archiveAccount);
 
 // POST /api/accounts/:id/restore
 router.post('/:id/restore', async (req: Request, res: Response) => {
