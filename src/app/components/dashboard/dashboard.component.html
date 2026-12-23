@@ -354,7 +354,7 @@
         <a routerLink="/transactions" class="inline-flex items-center min-h-6 pointer-coarse:min-h-11 text-xs text-accent-emerald hover:underline font-bold">View All</a>
       </div>
 
-      <div class="relative overflow-x-auto lg:overflow-y-auto lg:max-h-[295px] scroll-smooth" tabindex="0" role="region" aria-label="Recent transactions">
+      <div class="relative overflow-x-auto md:overflow-y-auto md:max-h-[295px] scroll-smooth" tabindex="0" role="region" aria-label="Recent transactions">
         <table class="card-table w-full text-left text-sm text-text-body">
           <caption class="sr-only">Recent transactions</caption>
           <thead class="text-xs text-text-muted uppercase bg-table-header-bg rounded-lg">
@@ -383,7 +383,7 @@
             } @else {
               @for (item of transactions(); track item.id) {
               <!-- These rows have no row menu, so drop the 3rem right padding the card layout reserves for it -->
-              <tr class="hover:bg-table-row-hover transition-colors max-lg:pr-3!">
+              <tr class="hover:bg-table-row-hover transition-colors max-md:pr-3!">
                 <td data-cell="title" class="px-4 py-3 font-medium text-text-heading">
                   <div class="flex items-center gap-3">
                     <div class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" aria-hidden="true"

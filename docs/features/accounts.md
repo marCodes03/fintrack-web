@@ -16,7 +16,7 @@ Manage financial accounts (cash, bank, credit, savings, e-wallet) and their bala
 
 ## Behavior
 - Account types come from the reference table `RefAccountType` (code, label, icon, sortOrder).
-- A `CREDIT` account is a liability. It may go negative, and the dashboard subtracts it from net worth when it is included.
+- A `CREDIT` account is a liability. Its balance is negative while money is owed: expenses lower it and payments raise it. The dashboard adds that signed balance to net worth when credit is included. The account form and card show it as a positive amount owed (D-035).
 - Non-credit accounts may not go negative (enforced in [transactions](transactions.md)).
 - Create and edit use a slide-in panel (`account-slider`). Delete uses a confirm modal.
 - Mock-store accounts use the `acc-mock-` ID prefix, and mock users use `user-mock-`. These IDs are routed straight to the mock store.

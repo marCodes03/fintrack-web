@@ -32,6 +32,7 @@ The single ledger behind income, expenses, savings, and transfers. Every write k
 ## UI
 - Ledger page shows all types with filtering, sorting, pagination, multi-select, and bulk delete (with a confirm modal).
 - Create and edit use a slide-in panel (`transaction-slider`).
+- The ledger is a table from 768px up. Below that each transaction is a card with every detail visible (D-036).
 
 ## Known gaps
 - PUT edits amount and account without adjusting balances, so balances can drift.

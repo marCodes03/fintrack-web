@@ -48,7 +48,8 @@ export class AccountSliderComponent implements OnChanges {
     if (this.isOpen) {
       this.localName = this.name;
       this.localType = this.type;
-      this.localBalance = this.balance;
+      // Cards are stored as a negative balance but shown as the amount owed
+      this.localBalance = this.type === 'CREDIT' && this.balance !== null ? 0 - this.balance : this.balance;
       this.errorMessage.set(null);
       this.fieldErrors.set({});
     }
@@ -66,10 +67,11 @@ export class AccountSliderComponent implements OnChanges {
     this.errorMessage.set(null);
       this.fieldErrors.set({});
 
+    const entered = this.localBalance || 0;
     const payload = {
       name: this.localName.trim(),
       type: this.localType,
-      balance: this.localBalance || 0,
+      balance: this.localType === 'CREDIT' ? 0 - entered : entered,
       currency: 'PHP'
     };
 

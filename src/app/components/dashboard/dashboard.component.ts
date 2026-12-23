@@ -63,12 +63,8 @@ export class DashboardComponent implements OnInit {
         if (acc.type === 'CREDIT' && !this.includeCreditInNetWorth()) return false;
         return true;
       })
-      .reduce((sum, acc) => {
-        if (acc.type === 'CREDIT') {
-          return sum - acc.balance;
-        }
-        return sum + acc.balance;
-      }, 0);
+      // Balances are signed: a card you owe money on is already negative, so every account is simply added
+      .reduce((sum, acc) => sum + acc.balance, 0);
   });
 
   protected readonly totalIncome = computed(() => {

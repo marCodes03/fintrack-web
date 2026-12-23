@@ -11,7 +11,7 @@ Loads in parallel through `ApiService`: transactions, accounts, budget plans, bu
 ## Computed figures
 | Figure | Rule |
 |---|---|
-| Net worth | Sum of account balances. `CREDIT` balances are subtracted. Savings accounts and credit accounts can each be included or excluded by a toggle (saved in `localStorage`: `fintrack_networth_include_savings`, default on; `fintrack_networth_include_credit`, default off). |
+| Net worth | Sum of signed account balances. A `CREDIT` balance is negative while money is owed, so adding it lowers net worth (D-035). Savings accounts and credit accounts can each be included or excluded by a toggle (saved in `localStorage`: `fintrack_networth_include_savings`, default on; `fintrack_networth_include_credit`, default off). |
 | Month income / expenses / savings | Current calendar month, using `expenseDate || date`. Expenses use absolute values. |
 | Total savings | Sum of `SAVINGS` account balances. |
 | Savings goal progress | Month savings divided by `monthlySavingsGoal`, capped at 100%. |

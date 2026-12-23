@@ -144,13 +144,13 @@
           </div>
         </div>
 
-        <div class="lg:hidden flex items-center px-4 py-2 border-b border-border-subtle">
+        <div class="md:hidden flex items-center px-4 py-2 border-b border-border-subtle">
           <label class="inline-flex items-center gap-3 min-h-10 cursor-pointer text-sm font-semibold text-text-body">
             <input type="checkbox" class="rounded border-input-border bg-input-bg text-accent-emerald w-5 h-5" [checked]="isAllSelected()" (change)="toggleSelectAll()">
             Select all
           </label>
         </div>
-        <div class="overflow-x-auto lg:overflow-y-auto lg:max-h-[540px] scroll-smooth" tabindex="0" role="region" aria-label="Savings records table" (scroll)="onContainerScroll($event)">
+        <div class="overflow-x-auto md:overflow-y-auto md:max-h-[540px] scroll-smooth" tabindex="0" role="region" aria-label="Savings records table" (scroll)="onContainerScroll($event)">
           <table class="card-table w-full text-left text-sm text-text-body">
 <caption class="sr-only">Savings table</caption>
             <thead class="text-xs text-text-muted uppercase bg-table-header-bg">
@@ -189,7 +189,7 @@
                       <label class="inline-flex items-center justify-center min-h-10 min-w-10 cursor-pointer"><input type="checkbox" aria-label="Select row" [checked]="selectedIds().has(item.id)" (change)="toggleSelect(item.id)" class="rounded border-input-border bg-input-bg text-accent-emerald focus:ring-accent-emerald/40 w-5 h-5 cursor-pointer"></label>
                     </td>
                     <td data-cell="title" class="px-6 py-4 font-semibold text-text-heading"><div class="flex items-center gap-3">
-                      <div class="w-8 h-8 rounded-lg bg-accent-sky/10 text-accent-sky flex items-center justify-center font-bold text-sm"><app-icon name="coins"/></div>
+                      <div class="w-8 h-8 shrink-0 rounded-lg bg-accent-sky/10 text-accent-sky flex items-center justify-center font-bold text-sm"><app-icon name="coins"/></div>
                       <span>{{ item.description }}</span>
                       <app-row-menu class="ml-auto shrink-0" [label]="'Actions for ' + item.description" [items]="rowActions" (select)="$event === 'edit' ? startEdit(item) : handleDeleteTransaction(item)"/>
                     </div></td>

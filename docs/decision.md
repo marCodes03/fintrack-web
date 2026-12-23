@@ -333,3 +333,21 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Keep four equal cards; a new `accent-savings` token name (more edits across six components); show all analytics on phones.
 - **Consequences:** The token was renamed `accent-teal` to `accent-sky` so its name matches its value; every use (savings, budgets, references) is now blue. The breakdown toggle appears below md, where the three-column grid begins. The phone page is about 2,900px tall instead of 4,000px.
 - **Affected features:** dashboard, savings, budgets (UI)
+
+## D-035 — Credit card balances are signed; net worth adds them
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Every balance write treats an account the same way: expenses lower it, income and payments raise it. The dashboard then subtracted `CREDIT` balances, so buying something on a card raised net worth when credit was included. The account form also did not say whether to enter a card's debt as a positive or negative number.
+- **Decision:** A `CREDIT` balance is negative while money is owed. Net worth adds every signed balance. The account form asks for "Amount Owed" on cards and stores it as a negative balance, and the account card shows the positive amount with "owed". This replaces the net worth wording in D-010.
+- **Alternatives:** Store debt as a positive number, which means reversing every balance write for cards in the transaction, budget plan and mock store code.
+- **Consequences:** Cards that were entered as a positive debt need a one-time balance correction. Review them before correcting, because later card activity has already moved the stored number the other way.
+- **Affected features:** [accounts](features/accounts.md), [dashboard](features/dashboard.md)
+
+## D-036 — Transaction tables become cards below 768px instead of 1024px
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** The design system shows a table on tablets and cards only on phones, but D-033 switched at 1024px, so tablets got cards. On 360px phones, long account names in the savings, references and budget plan cards still forced sideways scrolling, and long titles broke in the middle of words.
+- **Decision:** `card-table` switches at 768px. This replaces the 1024px breakpoint in D-033; the rest of D-033 stands. From 768px to 1023px cells use tighter side padding so every column fits. The tables in the budget plan drawer add `card-table-late` and stay as cards until 1024px, because the drawer is only two thirds of a tablet screen. In cards, long details wrap, and the amount moves under the title when both do not fit on one line.
+- **Alternatives:** Keep 1024px and change the design system; make the budget plan drawer full width on tablets.
+- **Consequences:** The rules in `src/styles.css` use a Tailwind `@custom-variant` (`card-rows`) so both breakpoints share one block. A new wide table should be checked at 768px.
+- **Affected features:** [transactions](features/transactions.md), [income](features/income.md), [expenses](features/expenses.md), [savings](features/savings.md), [dashboard](features/dashboard.md), [references](features/references.md), [budget plans](features/budget-plans.md)
