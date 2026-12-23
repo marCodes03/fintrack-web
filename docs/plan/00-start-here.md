@@ -14,7 +14,7 @@ Run the work where Node, git and Docker run directly on Marco's computer. A sand
 ## 2. Status
 | Phase | File | Can start | Opus review | Status |
 |---|---|---|---|---|
-| 0 Clean base | `phase-0-1.md` | Now | No | Not started |
+| 0 Clean base | `phase-0-1.md` | Now | No | Done on branch `phase-0-clean-base`, not merged. F15 not reproduced (see 0.2) |
 | 1 No false success | `phase-0-1.md` | After 0 | Short | Not started |
 | 2 Correct balances | `phase-2.md`, `code-ledger.md` | After 1 | **Required** | Not started |
 | 3 Safe plan activation | `phase-3-4.md` | After 2 | **Required** | Not started |
