@@ -88,7 +88,7 @@ Branch `phase-4-centavos`. **This is smaller than the first plan, which added De
 **Why:** the ledger rounds every balance to whole centavos, so errors no longer build up. A test adds ₱0.10 ten times and gets exactly ₱1.00. `Float` holds centavos exactly enough far beyond this app's amounts. New columns, a data copy and double writes would add risk for little benefit. Choose Decimal later if the app does heavy totals in SQL or handles amounts above about ₱10 trillion.
 
 ### 4.1 Confirm with Marco
-Ask: keep `Float` with centavo rounding (recommended), or add Decimal columns. Log the answer as D-049. If he chooses Decimal, stop: that needs its own Opus plan. Prisma sends Decimal values as text, which would break the web app's sums.
+Ask: keep `Float` with centavo rounding (recommended), or add Decimal columns. Log the answer as D-050. If he chooses Decimal, stop: that needs its own Opus plan. Prisma sends Decimal values as text, which would break the web app's sums.
 
 ### 4.2 Find old values with extra decimals (read-only)
 ```sql

@@ -12,6 +12,7 @@ Track money coming in.
 - Creating income increases the chosen account's balance. Deleting it reverses that.
 - Budget plan implementation also generates INCOME transactions, described as `BP(<period>): <category>` with `expenseType = FIXED` (see [budget-plans](budget-plans.md)).
 - If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).
+- Editing an income record sends every stored value back, and a changed amount or account moves the balances by the difference. The type can't change. New records carry a `clientRequestId` so a retry cannot duplicate them.
 
 ## Rules
 - Amount, description, and account are required in the UI.

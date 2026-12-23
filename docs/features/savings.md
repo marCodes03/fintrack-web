@@ -16,9 +16,10 @@ Savings entries use `POST /api/transactions` with `type = SAVINGS` ([transaction
 
 ## Behavior
 - Lists `SAVINGS` transactions with filtering, sorting, pagination, and bulk delete.
-- A savings transaction with a source and destination account moves money from the source to the destination. With only one account, it adds the amount to that account (a deposit).
+- A savings transaction moves money from the source to the destination account. One-account deposits are no longer accepted (D-049).
 - Categories come from `RefSavingCategory`.
 - Progress card: sum of this month's savings divided by the goal, capped at 100%. Shows 0 when the goal is 0 or less.
 - The goal is stored on `User.monthlySavingsGoal`.
 - The dashboard shows the same month-to-date progress.
 - If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).
+- A savings record always has a source and a destination account. Editing opens with both loaded (N10), and the balance check adds back the old amount when the source is unchanged. A changed amount or account moves both balances by the difference. The type can't change. New records carry a `clientRequestId`.

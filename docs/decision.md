@@ -459,3 +459,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Keep falling back silently; remove the recurrence-intervals route; allow Edit Goal with default groups.
 - **Consequences:** An API or database outage is now visible in the UI instead of looking like empty data. Clients that sent a savings goal as text get a 400.
 - **Affected features:** [platform](features/platform.md), [budget goals](features/budget-goals.md), [budget plans](features/budget-plans.md), [savings](features/savings.md), [references](features/references.md), [reviews](features/reviews.md), [accounts](features/accounts.md)
+
+## D-049 — Ledger rules: one money path, patch edits, savings needs two accounts
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Phase 2. Editing a transaction did not move balances, edit forms could send wrong values, two requests could both pass the balance check, and renaming an account could record a fake adjustment.
+- **Decision:** All balance changes go through `ledger.service.ts` (whole centavos, rows locked in ID order). A PUT validates only the fields it sends, and a value equal to the stored one is skipped, so a title-only edit can never fail on old data. A new SAVINGS record needs a source and a different destination account; one-account deposits are no longer accepted. An account PUT that changes the balance needs `expectedBalance`; a missing or different value gives 409 `BALANCE_CHANGED`. The adjustment record and the balance change are one transaction. Plan activation refuses archived accounts for now (the ledger takes over in Phase 3).
+- **Alternatives:** Validate every field on every PUT; keep accepting one-account savings; let the last balance edit win.
+- **Consequences:** An old open page that sends a changed balance without `expectedBalance` is refused until reloaded. Older one-account savings records stay but cannot be deleted (`UNLINKED`).
+- **Affected features:** [transactions](features/transactions.md), [accounts](features/accounts.md), [savings](features/savings.md), [income](features/income.md), [expenses](features/expenses.md)
