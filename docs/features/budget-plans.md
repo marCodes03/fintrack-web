@@ -34,9 +34,10 @@ Requires `startDate`, `endDate`, and `accountId`. Optional: `expenseAccountId`, 
 ## UI
 - Plan list with pagination. Create and edit use a large slider (`budget-plan-slider`) with item rows per type, categories, and accounts.
 - The implement dialog computes the end date from the plan's timeframe. It shows an error if it can't.
+- If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).
 
 ## Architecture
-Three layers: a directive (`directives/budgets.md`, SOP), an orchestrator (service with a mock fallback), and a deterministic execution layer (Prisma calls). Only plan list, create, and update go through the orchestrator. Delete, deactivate, and implement live in the route file.
+Three layers: a directive (`directives/budgets.md`, SOP), an orchestrator (service with a development-only mock fallback; other failures are thrown and answered with the safe error response), and a deterministic execution layer (Prisma calls). Only plan list, create, and update go through the orchestrator. Delete, deactivate, and implement live in the route file.
 
 ## Known gaps
 - Implementing the same plan twice creates duplicate transactions.

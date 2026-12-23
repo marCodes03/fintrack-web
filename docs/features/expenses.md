@@ -13,3 +13,4 @@ Track spending and classify it as fixed or variable.
 - An optional `expenseDate` lets the user back-date an expense. The dashboard and reports use `expenseDate || date`.
 - Creating an expense decreases the source account's balance. A non-credit account cannot go negative.
 - Transfer fees from budget plan implementation are recorded as EXPENSE transactions with category `Transfer Fee`.
+- If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).

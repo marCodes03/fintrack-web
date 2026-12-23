@@ -11,6 +11,7 @@ Track money coming in.
 - Create and edit use `income-slider`. Categories come from `RefIncomeCategory` (`GET /api/refs/income-categories`), and the target account comes from `GET /api/accounts`.
 - Creating income increases the chosen account's balance. Deleting it reverses that.
 - Budget plan implementation also generates INCOME transactions, described as `BP(<period>): <category>` with `expenseType = FIXED` (see [budget-plans](budget-plans.md)).
+- If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).
 
 ## Rules
 - Amount, description, and account are required in the UI.

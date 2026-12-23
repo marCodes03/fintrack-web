@@ -3,10 +3,10 @@
 This SOP defines the expected behavior, validation, and fallbacks for FinTrack budget management.
 
 ## Goals
-- Retrieve list of budget plans (filtering optionally by `userId`).
+- Retrieve the signed-in user's budget plans.
 - Create a new budget plan with list items.
 - Update an existing budget plan transactionally (removing old items, saving new ones).
-- Provide robust error tolerance (falling back to an in-memory mock store if the persistent database is unreachable).
+- Never report success for data that was not saved. The in-memory mock store is used only outside production and only when the database is unreachable (D-046). Any other failure is answered with the safe error response (503 or 500).
 
 ## Inputs & Schema
 
@@ -21,11 +21,11 @@ This SOP defines the expected behavior, validation, and fallbacks for FinTrack b
 ### Budget Plan Creation
 - `name`: String (required)
 - `timeframe`: String (required)
-- `userId`: String (optional, defaults to first found user or a default fallback ID)
+- The owner is the signed-in user from the session cookie, never a value in the body.
 - `items`: Array of Budget Plan Items
 
 ## Execution Procedures
 1. Validate inputs. If invalid, fail immediately with 400.
 2. Attempt database operations within execution helper routines.
-3. Assert query completeness. If database operations fail (e.g. Postgres disconnected), apply the *self-annealing fallback* strategy: log the error and run the matching mock store action.
+3. Assert query completeness. If database operations fail (e.g. Postgres disconnected), log the error. If `canUseMockFallback(err)` is true (not production, database unreachable), run the matching mock store action. Otherwise rethrow so the route answers with `handleDbError`.
 4. Output standard response objects.

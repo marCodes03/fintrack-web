@@ -15,7 +15,7 @@ Run the work where Node, git and Docker run directly on Marco's computer. A sand
 | Phase | File | Can start | Opus review | Status |
 |---|---|---|---|---|
 | 0 Clean base | `phase-0-1.md` | Now | No | Done on branch `phase-0-clean-base`, not merged. F15 not reproduced (see 0.2) |
-| 1 No false success | `phase-0-1.md` | After 0 | Short | Not started |
+| 1 No false success | `phase-0-1.md` | After 0 | Short | Done on branch `phase-1-honest-errors` (built on `phase-0-clean-base`), not merged or deployed. Opus review pending |
 | 2 Correct balances | `phase-2.md`, `code-ledger.md` | After 1 | **Required** | Not started |
 | 3 Safe plan activation | `phase-3-4.md` | After 2 | **Required** | Not started |
 | 4 Centavo check | `phase-3-4.md` | After 3 | Short | Not started |
@@ -60,9 +60,9 @@ Append with the template in that file, dated the day they are logged. D-021 exis
 | D-044 | Optional "Keep me signed in" for 30 days, off by default. A password change ends all sessions. Amends D-016 and D-031 | Daily phone use needed a sign-in every day | 6 hours only, 7 days for all |
 | D-045 | One app. Each page is a container that loads data and picks a desktop or mobile layout. `server/` stays as it is | Rules and calculations are written once | `apps/api`, `apps/web`, `apps/mobile` |
 | D-046 | The in-memory store is used only outside production, and only when the database is unreachable. Amends D-004 | It reported success for data that was lost | Remove it completely |
-| D-048 | Keep `Float` for money, but round to centavos on every write through one ledger service | Exact at this scale, without a risky migration. **Marco to confirm in Phase 4** | Decimal columns |
+| D-049 | Keep `Float` for money, but round to centavos on every write through one ledger service | Exact at this scale, without a risky migration. **Marco to confirm in Phase 4** | Decimal columns |
 
-Log D-037 to D-046 in Phase 0. Log D-048 in Phase 4 (D-047 was used in Phase 1 for test tooling and the local port).
+Log D-037 to D-046 in Phase 0. Log D-049 in Phase 4 (D-047 and D-048 were used in Phase 1).
 
 ## 6. Every known problem and where it is fixed
 | # | Problem | Task |

@@ -450,3 +450,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Jest; mocking Prisma; stopping the native Postgres; using the native Postgres for tests.
 - **Consequences:** Run `docker compose up -d` and create `fintrack_test` and `fintrack_migrations` once. Any local `DATABASE_URL` that points at the Docker database must use port 5433. The plan's Float decision, previously D-047, is now D-048.
 - **Affected features:** [platform](features/platform.md)
+
+## D-048 — Honest errors: safe error body, validated budget groups, strict savings goal
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Phase 1 of the plan. Routes returned success after a failed save, `err.message` reached the browser, budget groups were saved in separate queries without a total check, and a failed load looked like an empty account.
+- **Decision:** `handleDbError` logs the error and returns 503 `DB_UNAVAILABLE` or a generic 500, never `err.message`. `/api/health` returns 503 without details. Every route uses the in-memory store only when `canUseMockFallback` is true (D-046). `PUT /budget-goals` validates 1 to 20 groups, percentages from 0 to 100 and a total of 100 (within 0.01), and saves in one transaction. `PUT /user/savings-goal` rejects anything but a number of 0 or more. Reference writes return 409 for a duplicate name and 404 for a missing row. `GET /refs/recurrence-intervals`, which had no table, returns its fixed list. Pages show a load error with Try again instead of totals, and Edit Goal stays disabled until both goals loaded.
+- **Alternatives:** Keep falling back silently; remove the recurrence-intervals route; allow Edit Goal with default groups.
+- **Consequences:** An API or database outage is now visible in the UI instead of looking like empty data. Clients that sent a savings goal as text get a 400.
+- **Affected features:** [platform](features/platform.md), [budget goals](features/budget-goals.md), [budget plans](features/budget-plans.md), [savings](features/savings.md), [references](features/references.md), [reviews](features/reviews.md), [accounts](features/accounts.md)

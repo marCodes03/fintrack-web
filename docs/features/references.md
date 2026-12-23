@@ -18,10 +18,11 @@ Manage the lookup lists used by forms: income, expense, and saving categories, p
 
 ## Behavior
 - Reference tables are global, not per user.
-- Fallback expense categories (11, such as Food & Dining and Transfer Fee) are seeded in the mock store. Income and saving fallbacks are empty.
+- Fallback expense categories (11, such as Food & Dining and Transfer Fee) are seeded in the mock store, used only outside production when the database is unreachable. Income and saving fallbacks are empty.
+- Writes return 409 `That name is already used.` for a duplicate (Prisma `P2002`) and 404 `Not found.` for a missing row (`P2025`). Other database failures return 503 or 500 (see [platform](platform.md)).
 - The UI is a tabbed page with inline add, edit, and delete.
 
 ## Known gaps
 - The `Category` model in the schema (per-user, hierarchical) is not used by any route or screen.
 - The `isActive` flag is stored but not used to filter.
-- Recurrence intervals exist only in the mock store, not in the schema.
+- Recurrence intervals have no table. `GET /recurrence-intervals` returns the fixed list from `mockStore.ts` without a database call.

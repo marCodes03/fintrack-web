@@ -6,13 +6,13 @@
 Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma → PostgreSQL 16. Email through Nodemailer.
 
 ## Health
-`GET /api/health` runs `SELECT 1`. It returns `status: ok` with a timestamp, or 500 with the error. The dashboard shows the result.
+`GET /api/health` runs `SELECT 1`. It returns `status: ok` with a timestamp, or 503 with `{ status: 'error', database: 'Unavailable', timestamp }`. The error text is logged on the server and never returned. The dashboard shows the result.
 
 ## Fallback (self-annealing)
 - Auth and transaction routes serve from the in-memory arrays in `mockStore.ts` only outside production and only when the database is unreachable (`canUseMockFallback` in `utils/dbErrors.ts`). Otherwise they return the error.
-- Some routes still fall back on any error, including in production: `GET /api/accounts`, the budget plan, budget goal and savings goal routes, and the reference data routes. They can report success for data that was not saved. Phase 1 of the implementation plan fixes this (D-046).
+- The same rule now covers every route: `GET /api/accounts`, the budget plan, budget goal and savings goal routes, and the reference data routes (D-046). `GET /api/refs/recurrence-intervals` has no table and returns a fixed list.
 - Mock data resets on restart and is never synced to the DB.
-- `handleDbError` returns the raw DB error message to the client with a 500, so errors are not masked.
+- `handleDbError` logs the full error on the server and returns a safe body, never `err.message`: 503 `{ success: false, code: 'DB_UNAVAILABLE', message: "We can't reach your data right now. Try again in a moment." }` when the database is unreachable, otherwise 500 `{ success: false, message: '<what failed>. Please try again.' }`.
 - Mock IDs use prefixes: `user-mock-`, `acc-mock-`, `tx-mock-`, `bp-`, `bg-mock-`.
 
 ## API client

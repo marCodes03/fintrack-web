@@ -19,7 +19,7 @@ Forward planning (budget plans and budget goals) rather than only logging past s
 Angular 22 (standalone components, Signals) with Tailwind CSS 4; Express + Prisma + PostgreSQL API under `/api` with JWT auth; Nodemailer for email verification codes; deployed via Vercel/Supabase (see DEPLOYMENT.md). Modules: accounts, income, expenses, transactions, budgets, savings, references, reviews, dashboard.
 
 ## Capabilities and Constraints
-- Offline fallback: an in-memory store (`mockStore.ts`) keeps the app working when PostgreSQL is unreachable; preserve it.
+- Development fallback: an in-memory store (`mockStore.ts`) keeps the app working in development when PostgreSQL is unreachable. It is never used in production, where the app shows a clear error instead (D-046).
 - Currency is PHP (₱), formatted with Angular `CurrencyPipe`; accounts carry their own currency field. UI language is English (`lang="en"`).
 - Specs live in `docs/features/`; decisions are logged in `docs/decision.md`.
 - Undecided: whether multi-currency display is a real goal; household/shared use is not in scope.

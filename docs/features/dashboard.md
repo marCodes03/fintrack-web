@@ -23,6 +23,7 @@ Loads in parallel through `ApiService`: transactions, accounts, budget plans, bu
 - Hide-amounts toggle masks all money values.
 - Opens the change-password modal.
 - Header: navigation, user menu, logout, hide-amounts toggle.
+- If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).
 
 ## Known gaps
 - If the month has no income, inflows default to 1, so the percentages are misleading.
