@@ -73,8 +73,11 @@ export class SavingsSliderComponent implements OnChanges {
     this.localDescription = this.description;
     this.localAmount = this.amount;
     this.localCategory = this.category || (this.savingsCategories().length > 0 ? this.savingsCategories()[0].name : '');
-    this.localAccountId = this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : '');
-    this.localToAccountId = this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : ''));
+    // An edited record keeps exactly the accounts it has, even none: never swap in the first account.
+    this.localAccountId = this.isEditMode ? this.accountId : (this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : ''));
+    this.localToAccountId = this.isEditMode
+      ? this.toAccountId
+      : (this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : '')));
     this.errorMessage.set(null);
     this.fieldErrors.set({});
   }
@@ -102,9 +105,13 @@ export class SavingsSliderComponent implements OnChanges {
     if (!this.localDescription) errors['f1'] = 'Enter a title.';
     if (!this.localAmount) errors['f2'] = 'Enter an amount above 0.';
     if (!this.localCategory) errors['f3'] = 'Choose a category.';
-    if (!this.localAccountId) errors['f4'] = 'Choose a source account.';
-    if (!this.localToAccountId) errors['f5'] = 'Choose a destination account.';
-    if (!errors['f5'] && this.localAccountId === this.localToAccountId) errors['f5'] = 'Choose a different account from the source.';
+    // An edit that keeps the stored accounts (even none) is not asked to choose again: the server checks what changed.
+    const accountsUnchanged = this.isEditMode && this.localAccountId === this.accountId && this.localToAccountId === this.toAccountId;
+    if (!accountsUnchanged) {
+      if (!this.localAccountId) errors['f4'] = 'Choose a source account.';
+      if (!this.localToAccountId) errors['f5'] = 'Choose a destination account.';
+      if (!errors['f5'] && this.localAccountId === this.localToAccountId) errors['f5'] = 'Choose a different account from the source.';
+    }
     if (Object.keys(errors).length) {
       this.showFieldErrors(errors);
       return;
@@ -115,7 +122,9 @@ export class SavingsSliderComponent implements OnChanges {
     const sameSourceAsSaved = this.isEditMode && this.localAccountId === this.accountId;
     const availableBalance = (sourceAcc ? sourceAcc.balance : 0) + (sameSourceAsSaved ? Math.abs(this.amount ?? 0) : 0);
 
-    if (Math.abs(this.localAmount ?? 0) > availableBalance) {
+    // A card may go further into debt, and an edit that changes neither amount nor source moves no money out. The server still checks.
+    const unchangedMoney = this.isEditMode && sameSourceAsSaved && Math.abs(this.localAmount ?? 0) === Math.abs(this.amount ?? 0);
+    if (sourceAcc?.type !== 'CREDIT' && !unchangedMoney && Math.abs(this.localAmount ?? 0) > availableBalance) {
       const accName = sourceAcc ? sourceAcc.name : 'Selected Source Account';
       const formattedBal = availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       this.showFieldErrors({ f2: `${accName} has only ₱${formattedBal} available.` });

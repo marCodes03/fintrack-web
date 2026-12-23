@@ -20,6 +20,7 @@ const accounts = [
   { id: 'a1', name: 'Bank', type: 'BANK', balance: 5000, currency: 'PHP' },
   { id: 'a2', name: 'Cash', type: 'CASH', balance: 300, currency: 'PHP' },
   { id: 'a3', name: 'Piggy', type: 'SAVINGS', balance: 100, currency: 'PHP' },
+  { id: 'a4', name: 'Card', type: 'CREDIT', balance: -200, currency: 'PHP' },
 ];
 const refs = [
   { id: 'c1', name: 'Food', isActive: true },
@@ -117,5 +118,85 @@ describe('Edit opens with the stored values and sends them back unchanged', () =
     const select = fixture.nativeElement.ownerDocument.querySelector('#transaction-slider-f1') as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(Array.from(select.options).map(o => o.value)).toContain('SAVINGS');
+  });
+});
+
+describe('Edits of old or unlinked records (A6)', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k), clear: () => store.clear(),
+    });
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+    }));
+    window.matchMedia = (globalThis as any).matchMedia;
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.inject(AuthService).currentUser.set({ id: 'u1', name: 'Test', email: 't@example.com' });
+  });
+
+  function flush(http: HttpTestingController, txs: Transaction[]): void {
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (req.request.method !== 'GET') continue;
+      if (url.endsWith('/transactions')) req.flush({ success: true, data: txs });
+      else if (url.includes('/accounts')) req.flush({ success: true, data: accounts });
+      else if (url.includes('/refs/')) req.flush({ success: true, data: refs });
+      else if (url.endsWith('/savings-goal')) req.flush({ success: true, monthlySavingsGoal: 0 });
+      else req.flush({ success: true, data: [] });
+    }
+  }
+
+  async function submit(page: Type<unknown>, slider: Type<unknown>, tx: Transaction, change?: (s: any) => void) {
+    const fixture = TestBed.createComponent(page);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    flush(http, [tx]);
+    fixture.detectChanges();
+    (fixture.componentInstance as any).startEdit(tx);
+    fixture.detectChanges();
+    flush(http, [tx]);
+    await fixture.whenStable();
+    const sliderInstance = fixture.debugElement.query(By.directive(slider)).componentInstance as any;
+    change?.(sliderInstance);
+    sliderInstance.onSubmit();
+    return { http, sliderInstance };
+  }
+
+  it('an expense with no expenseDate keeps its own day on the Expenses page', async () => {
+    const tx = { ...expense, expenseDate: undefined } as Transaction;
+    const { http } = await submit(ExpensesComponent, ExpenseSliderComponent, tx);
+    expect(http.expectOne(r => r.method === 'PUT').request.body.expenseDate).toBe(fallbackDate);
+  });
+
+  const noAccount: { name: string; page: Type<unknown>; slider: Type<unknown>; tx: Transaction }[] = [
+    { name: 'Expenses page', page: ExpensesComponent, slider: ExpenseSliderComponent, tx: { ...expense, accountId: null } as any },
+    { name: 'Income page', page: IncomeComponent, slider: IncomeSliderComponent, tx: { ...income, accountId: null } as any },
+    { name: 'Savings page', page: SavingsComponent, slider: SavingsSliderComponent, tx: { ...savings, accountId: null, toAccountId: null } as any },
+    { name: 'Transactions page, expense', page: TransactionsComponent, slider: TransactionSliderComponent, tx: { ...expense, accountId: null } as any },
+    { name: 'Transactions page, income', page: TransactionsComponent, slider: TransactionSliderComponent, tx: { ...income, accountId: null } as any },
+    { name: 'Transactions page, transfer', page: TransactionsComponent, slider: TransactionSliderComponent, tx: { ...transfer, accountId: null, toAccountId: null } as any },
+    { name: 'Transactions page, savings', page: TransactionsComponent, slider: TransactionSliderComponent, tx: { ...savings, accountId: null, toAccountId: null } as any },
+  ];
+
+  it.each(noAccount)('a record with no account keeps none and a title edit is sent: $name', async ({ page, slider, tx }) => {
+    const { http, sliderInstance } = await submit(page, slider, tx, s => { s.localDescription = 'New title'; });
+    expect(sliderInstance.localAccountId).toBe('');
+    const body = http.expectOne(r => r.method === 'PUT').request.body;
+    expect(body.description).toBe('New title');
+    expect(body.accountId).toBe('');
+  });
+
+  it('a savings edit from a card is not blocked by the balance check', async () => {
+    const tx = { ...savings, accountId: 'a4', amount: 250 } as Transaction;
+    const { http } = await submit(SavingsComponent, SavingsSliderComponent, tx, s => { s.localAmount = 400; });
+    expect(http.expectOne(r => r.method === 'PUT').request.body).toMatchObject({ accountId: 'a4', amount: 400 });
+  });
+
+  it('a savings edit that changes neither amount nor source skips the balance check', async () => {
+    const tx = { ...savings, accountId: 'a2', amount: 900 } as Transaction; // Cash holds 300 now
+    const { http } = await submit(SavingsComponent, SavingsSliderComponent, tx, s => { s.localDescription = 'Renamed'; });
+    expect(http.expectOne(r => r.method === 'PUT').request.body).toMatchObject({ description: 'Renamed', amount: 900 });
   });
 });

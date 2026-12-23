@@ -279,7 +279,7 @@ export class ExpensesComponent implements OnInit {
     this.category = tx.category;
     this.accountId = tx.accountId ?? '';
     this.expenseType = (tx.expenseType as 'FIXED' | 'VARIABLE') || 'VARIABLE';
-    this.expenseDate = tx.expenseDate ? tx.expenseDate.split('T')[0] : toLocalDate();
+    this.expenseDate = tx.expenseDate ? tx.expenseDate.split('T')[0] : toLocalDate(new Date(tx.date));
     this.isSliderOpen.set(true);
   }
 

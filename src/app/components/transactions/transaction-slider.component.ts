@@ -177,8 +177,10 @@ export class TransactionSliderComponent implements OnChanges {
     const errors: Record<string, string> = {};
     if (!this.localDescription) errors['f2'] = 'Enter a title.';
     if (!this.localAmount) errors['f3'] = 'Enter an amount above 0.';
-    if (!this.localAccountId) errors['f5'] = 'Choose an account.';
-    if (this.movesBetweenAccounts && (!this.localToAccountId || this.localAccountId === this.localToAccountId)) errors['f6'] = 'Choose two different accounts.';
+    // An edit that keeps the stored accounts (even none) is not asked to choose again: the server checks what changed.
+    const accountsUnchanged = this.isEditMode && this.localAccountId === this.accountId && this.localToAccountId === this.toAccountId;
+    if (!this.localAccountId && !accountsUnchanged) errors['f5'] = 'Choose an account.';
+    if (this.movesBetweenAccounts && !accountsUnchanged && (!this.localToAccountId || this.localAccountId === this.localToAccountId)) errors['f6'] = 'Choose two different accounts.';
     if (Object.keys(errors).length) {
       this.showFieldErrors(errors);
       return;
