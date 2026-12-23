@@ -117,5 +117,5 @@ ORDER BY t."updatedDate" DESC;
 ### Finish
 - By hand on a local database: create, edit and delete each type on phone and desktop widths. After each step, compare the balance with a calculation on paper.
 - Docs: `transactions`, `accounts`, `savings`, `income`, `expenses`. Remove the fixed Known gaps.
-- Backup, then deploy API first and web right after. An older open page still works, except that edits with wrong values are now rejected.
+- Backup, then deploy API first and web right after. Pages opened before the release cannot edit transactions until reloaded (409 `CLIENT_OUTDATED`, D-051). Release steps and review fixes: [phase-2-fixes.md](phase-2-fixes.md), section E.
 - **Opus review: required.** Focus on 2.1 payloads, lock order, ownership, and any balance change outside the ledger: `grep -rn "balance" server/src --include=*.ts`.

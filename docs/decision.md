@@ -468,3 +468,21 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Validate every field on every PUT; keep accepting one-account savings; let the last balance edit win.
 - **Consequences:** An old open page that sends a changed balance without `expectedBalance` is refused until reloaded. Older one-account savings records stay but cannot be deleted (`UNLINKED`).
 - **Affected features:** [transactions](features/transactions.md), [accounts](features/accounts.md), [savings](features/savings.md), [income](features/income.md), [expenses](features/expenses.md)
+
+## D-051 — The API refuses transaction edits from pages that don't send a client version
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Phase 2 review. A page opened before the ledger release sends the second account in the list as the destination of a savings edit, whatever the record says. With the new API, a title-only edit then moves real money.
+- **Decision:** `PUT /api/transactions/:id` needs the header `X-FinTrack-Client: 2` (sent by the web app's interceptor). Without it the API answers 409 `CLIENT_OUTDATED` ("This page is out of date. Reload it, then try again.") and changes nothing. Raise the number only when an older page could send harmful values.
+- **Alternatives:** Accept old pages and rely on validation; detect the bad payload by comparing fields; version the URL.
+- **Consequences:** Anyone with a tab open from before the release must reload before editing. Creating and deleting are not affected.
+- **Affected features:** [transactions](features/transactions.md), [platform](features/platform.md)
+
+## D-052 — A repeated request ID with different details is refused
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** Extends D-039. A save went through but the reply was lost. The person changed the amount and saved again with the same request ID, and the API returned the first record, so the page said the new amount was recorded.
+- **Decision:** A repeated `clientRequestId` with the same details returns the first record (200). With any different detail (type, title, category, amount, fee, accounts, expense type, date) it returns 409 `REQUEST_ID_REUSED` ("Your first save went through with different details. Check the list and edit that record instead."). The four transaction forms then ask their page to reload so the first record shows.
+- **Alternatives:** Return the first record whatever the body says; create a second record; replace the first record.
+- **Consequences:** A retry with changed details needs an edit of the first record. Closing and reopening the form gives a new request ID.
+- **Affected features:** [transactions](features/transactions.md), [income](features/income.md), [expenses](features/expenses.md), [savings](features/savings.md)

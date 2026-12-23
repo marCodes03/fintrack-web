@@ -17,6 +17,7 @@ Run the work where Node, git and Docker run directly on Marco's computer. A sand
 | 0 Clean base | `phase-0-1.md` | Now | No | Done on branch `phase-0-clean-base`, not merged. F15 not reproduced (see 0.2) |
 | 1 No false success | `phase-0-1.md` | After 0 | Short | Done on branch `phase-1-honest-errors` (built on `phase-0-clean-base`), not merged or deployed. Opus review pending |
 | 2 Correct balances | `phase-2.md`, `code-ledger.md` | After 1 | **Required** | Done on branch `phase-2-balances` (built on `phase-1-honest-errors`), not merged or deployed. Opus review required before deploy. Manual UI pass not done. Logged as D-049 |
+| 2 fixes | `phase-2-fixes.md` | After 2 | **Required** (A1 to A4) | Done on branch `phase-2-fixes` (built on `phase-2-balances`), not merged or deployed. Manual pass and release steps (section E) are Marco's |
 | 3 Safe plan activation | `phase-3-4.md` | After 2 | **Required** | Not started |
 | 4 Centavo check | `phase-3-4.md` | After 3 | Short | Not started |
 | 5 Mobile shell, sign-in, Home | `phase-5-6.md` | After 4 + design gate 5 | **Required** (sign-in part) | Blocked on design |
