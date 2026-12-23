@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { requireAuth } from '../middleware/auth.middleware';
+import { handleDbError } from '../mockStore';
 
 const router = Router();
 router.use(requireAuth);
@@ -23,7 +24,7 @@ router.get('/', async (req: Request, res: Response) => {
     });
     res.json({ success: true, data: reviews });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Failed to retrieve reviews.', error: (err as Error).message });
+    return handleDbError(err, res, 'Failed to retrieve reviews');
   }
 });
 
@@ -68,7 +69,7 @@ router.post('/', async (req: Request, res: Response) => {
 
     res.json({ success: true, message: 'Thank you for your feedback! Review saved successfully.', data: review });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Failed to save review.', error: (err as Error).message });
+    return handleDbError(err, res, 'Failed to save review');
   }
 });
 

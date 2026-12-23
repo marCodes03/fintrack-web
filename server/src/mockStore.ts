@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { isDbConnectionError } from './utils/dbErrors';
 
 // In-memory users database for non-DB / fallback usage without pre-seeded accounts or transactions
 export const mockUsers: any[] = [
@@ -51,13 +52,16 @@ export const mockAccountTypes: any[] = [
 // Active OTP store (in-memory)
 export const activeOtps = new Map<string, { otp: string; expiresAt: number; attempts: number }>();
 
-// Helper to return database errors directly to client without masking
+// One safe error response for database failures. The full error is logged on the server only;
+// the client never sees err.message (it can contain hosts, table names or SQL).
 export function handleDbError(err: any, res: Response, defaultMsg = 'Database operation failed') {
   console.error('Database Error:', err);
-  const errorMessage = err?.message || String(err);
-  return res.status(500).json({
-    success: false,
-    message: `${defaultMsg}: ${errorMessage}`,
-    errorDetails: errorMessage
-  });
+  if (isDbConnectionError(err)) {
+    return res.status(503).json({
+      success: false,
+      code: 'DB_UNAVAILABLE',
+      message: "We can't reach your data right now. Try again in a moment."
+    });
+  }
+  return res.status(500).json({ success: false, message: `${defaultMsg}. Please try again.` });
 }

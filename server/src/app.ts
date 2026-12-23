@@ -57,10 +57,10 @@ app.get('/api/health', async (_req: Request, res: Response) => {
       timestamp: new Date().toISOString()
     });
   } catch (err) {
-    res.status(500).json({
+    console.error('Health check failed:', err);
+    res.status(503).json({
       status: 'error',
-      database: 'PostgreSQL Disconnected / Error',
-      error: (err as Error).message,
+      database: 'Unavailable',
       timestamp: new Date().toISOString()
     });
   }

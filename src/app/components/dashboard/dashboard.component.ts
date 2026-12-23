@@ -258,7 +258,7 @@ export class DashboardComponent implements OnInit {
 
     this.apiService.getHealth().subscribe({
       next: (res) => this.dbStatus.set(`${res.database}`),
-      error: () => this.dbStatus.set('PostgreSQL Standby / In-Memory')
+      error: () => this.dbStatus.set('Database unavailable')
     });
 
     const userId = this.authService.currentUser()?.id;
