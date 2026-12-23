@@ -441,3 +441,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Remove the store completely.
 - **Consequences:** Auth and transaction routes already work this way. The rest are fixed in Phase 1.
 - **Affected features:** [platform](features/platform.md), [accounts](features/accounts.md), [budget plans](features/budget-plans.md), [budget goals](features/budget-goals.md), [savings](features/savings.md), [references](features/references.md)
+
+## D-047 — Server tests use Vitest and Supertest on a local `_test` database; local Postgres moves to port 5433
+- **Date:** 2026-12-23
+- **Status:** Accepted
+- **Context:** The API had no tests, and later phases change balances. A native PostgreSQL on this machine already holds port 5432, so Docker's `fintrack-postgres` could not be reached there.
+- **Decision:** Add `vitest`, `supertest` and `@types/supertest` as dev dependencies of `server/`. Tests run only against a database on localhost or 127.0.0.1 whose name ends in `_test`; the setup throws otherwise. `npm run migrate:local` writes migrations against a local shadow database and replaces `migrate dev`. `docker-compose.yml` publishes Postgres on host port 5433.
+- **Alternatives:** Jest; mocking Prisma; stopping the native Postgres; using the native Postgres for tests.
+- **Consequences:** Run `docker compose up -d` and create `fintrack_test` and `fintrack_migrations` once. Any local `DATABASE_URL` that points at the Docker database must use port 5433. The plan's Float decision, previously D-047, is now D-048.
+- **Affected features:** [platform](features/platform.md)

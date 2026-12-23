@@ -23,6 +23,7 @@ Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma
 - Migrations: `init`, `add_reviews` and `add_email_verified`.
 - Safety rules: `.agents/skills/db-safeguard/SKILL.md`. No `db push` on production, and schema changes must be additive.
 - Seed script: `server/prisma/seed.js`.
+- Tests: `cd server && npm test` (Vitest + Supertest) against the local `fintrack_test` database. Start Postgres with `docker compose up -d` (host port 5433) and create `fintrack_test` and `fintrack_migrations` once with `docker exec fintrack-postgres createdb -U fintrack <name>`. The setup refuses any non-local database or any name not ending in `_test`. Write migrations with `npm run migrate:local -- <name>`, never `migrate dev` (D-047).
 
 ## Hosting
 - Frontend: Vercel. `vercel.json` rewrites all paths to `index.html` (SPA).
