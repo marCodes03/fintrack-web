@@ -228,3 +228,28 @@ describe('edits from pages that are out of date (A1)', () => {
     expect(res.status).toBe(409);
   });
 });
+
+describe('a repeated request ID with different details (A3)', () => {
+  const id = 'request-0002';
+
+  it('the same details give 200; any different detail gives 409 and the balance moves once', async () => {
+    const first = await post(user, expense({ clientRequestId: id, expenseDate: '2026-03-05' }));
+    expect(first.status).toBe(201);
+    expect((await post(user, expense({ clientRequestId: id, expenseDate: '2026-03-05' }))).status).toBe(200);
+    for (const change of [{ amount: 1000 }, { description: 'Dinner' }, { category: 'Fun' }, { expenseDate: '2026-03-06' }]) {
+      const res = await post(user, expense({ clientRequestId: id, expenseDate: '2026-03-05', ...change }));
+      expect([res.status, res.body.code]).toEqual([409, 'REQUEST_ID_REUSED']);
+    }
+    expect(await bal(bank)).toBe(900);
+    expect(await prisma.transaction.count()).toBe(1);
+  });
+
+  it('five parallel requests with one ID and different amounts give one 201 and four 409', async () => {
+    const results = await Promise.all([1, 2, 3, 4, 5].map(n => post(user, expense({ clientRequestId: 'request-0003', amount: n * 10 }))));
+    const statuses = results.map(r => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409, 409, 409]);
+    expect(await prisma.transaction.count()).toBe(1);
+    const kept = Number((await prisma.transaction.findFirstOrThrow()).amount);
+    expect(await bal(bank)).toBe(1000 - kept);
+  });
+});

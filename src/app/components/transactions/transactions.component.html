@@ -251,7 +251,7 @@
   [transferFee]="transferFee"
   [expenseDate]="expenseDate"
   (close)="closeSlider()"
-  (saved)="onSaved()">
+  (saved)="onSaved()" (stale)="loadData()">
 </app-transaction-slider>
 
 @if (isResetModalOpen()) {

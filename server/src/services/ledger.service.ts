@@ -116,6 +116,23 @@ async function lockEntries(db: Prisma.TransactionClient, userId: string, ids: st
 const UNLINKED_MESSAGE =
   "This record is linked to a deleted account, so its amount and accounts can't be changed and it can't be deleted.";
 
+/** True when a repeated request carries the same details as the record it created. */
+function isSameEntry(saved: Transaction, input: EntryInput): boolean {
+  return saved.type === input.type && saved.description === input.description && saved.category === input.category
+    && cents(saved.amount) === cents(input.amount) && cents(saved.transferFee) === cents(input.transferFee)
+    && saved.accountId === input.accountId && saved.toAccountId === input.toAccountId
+    && saved.expenseType === input.expenseType
+    && (saved.expenseDate?.getTime() ?? null) === (input.expenseDate?.getTime() ?? null);
+}
+
+/** The first result of a repeated request. Different details are refused, never dropped silently. */
+function repeated(saved: Transaction, input: EntryInput): { created: false; transaction: Transaction } {
+  if (!isSameEntry(saved, input)) {
+    throw new LedgerError(409, 'REQUEST_ID_REUSED', 'Your first save went through with different details. Check the list and edit that record instead.');
+  }
+  return { created: false, transaction: saved };
+}
+
 /** Creates an entry once per clientRequestId. `created` is false when a retry returned the first result. */
 export async function createEntry(
   prisma: PrismaClient, userId: string, input: EntryInput, clientRequestId: string | null
@@ -124,7 +141,7 @@ export async function createEntry(
     ? prisma.transaction.findUnique({ where: { userId_clientRequestId: { userId, clientRequestId } } })
     : Promise.resolve(null);
   const previous = await findPrevious();
-  if (previous) return { created: false, transaction: previous };
+  if (previous) return repeated(previous, input);
   try {
     const transaction = await prisma.$transaction(async db => {
       // Lock the accounts before the insert. Inserting first takes a weaker lock on them and can deadlock.
@@ -135,7 +152,7 @@ export async function createEntry(
   } catch (err) {
     // The same request may have finished while this one waited. Return its result instead of an error.
     const first = await findPrevious();
-    if (first) return { created: false, transaction: first };
+    if (first) return repeated(first, input);
     throw err;
   }
 }

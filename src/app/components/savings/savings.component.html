@@ -268,7 +268,7 @@
   [accountId]="accountId"
   [toAccountId]="toAccountId"
   (close)="closeSlider()"
-  (saved)="onSaved()">
+  (saved)="onSaved()" (stale)="loadData()">
 </app-savings-slider>
 
 @if (isResetModalOpen()) {

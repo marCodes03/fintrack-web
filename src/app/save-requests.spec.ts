@@ -170,3 +170,27 @@ describe('account form leftover decimals (A5)', () => {
   });
 });
 function http_put(http: HttpTestingController) { return http.expectOne(r => r.method === 'PUT'); }
+
+describe('a repeated request ID with different details (A3)', () => {
+  it('asks the page to reload and shows the message', () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(IncomeSliderComponent);
+    const slider = fixture.componentInstance as any;
+    fixture.componentRef.setInput('accounts', [{ id: 'a1', name: 'Bank', type: 'BANK', balance: 0, currency: 'PHP' }]);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+    http.match(r => r.method === 'GET').forEach(r => r.flush({ success: true, data: [] }));
+    slider.localDescription = 'Pay';
+    slider.localAmount = 1000;
+    slider.localCategory = 'Salary';
+    slider.localAccountId = 'a1';
+    let stale = 0;
+    slider.stale.subscribe(() => stale++);
+    slider.onSubmit();
+    http.expectOne(r => r.method === 'POST').flush(
+      { success: false, code: 'REQUEST_ID_REUSED', message: 'Your first save went through with different details.' },
+      { status: 409, statusText: 'Conflict' });
+    expect(stale).toBe(1);
+    expect(slider.errorMessage()).toContain('different details');
+  });
+});

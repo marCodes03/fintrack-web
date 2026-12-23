@@ -207,7 +207,7 @@
   [category]="category"
   [accountId]="accountId"
   (close)="closeSlider()"
-  (saved)="onSaved()">
+  (saved)="onSaved()" (stale)="loadData()">
 </app-income-slider>
 
 @if (isResetModalOpen()) {

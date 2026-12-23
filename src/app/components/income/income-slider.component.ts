@@ -31,6 +31,8 @@ export class IncomeSliderComponent implements OnChanges {
 
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<void>();
+  /** The first save of this request went through with other details: the page should reload so that record shows. */
+  @Output() stale = new EventEmitter<void>();
 
   protected localDescription = '';
   protected localAmount: number | null = null;
@@ -121,6 +123,7 @@ export class IncomeSliderComponent implements OnChanges {
         error: (err) => {
           this.isLoading.set(false);
           this.errorMessage.set(err.error?.message || "Failed to record the income. Let's try that again.");
+          if (err.error?.code === 'REQUEST_ID_REUSED') this.stale.emit();
         }
       });
     }

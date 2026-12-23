@@ -74,6 +74,16 @@ router.post('/', async (req: Request, res: Response) => {
     // Fallback mode (mock user only)
     const repeated = clientRequestId && mockTransactions.find(t => t.userId === userId && t.clientRequestId === clientRequestId);
     if (repeated) {
+      const same = repeated.type === input.type && repeated.description === input.description && repeated.category === input.category
+        && Math.round(repeated.amount * 100) === Math.round(input.amount * 100)
+        && Math.round(repeated.transferFee * 100) === Math.round(input.transferFee * 100)
+        && repeated.accountId === input.accountId && repeated.toAccountId === input.toAccountId
+        && repeated.expenseType === input.expenseType
+        && (repeated.expenseDate ? new Date(repeated.expenseDate).getTime() : null) === (input.expenseDate?.getTime() ?? null);
+      if (!same) {
+        res.status(409).json({ success: false, code: 'REQUEST_ID_REUSED', message: 'Your first save went through with different details. Check the list and edit that record instead.' });
+        return;
+      }
       res.json({ success: true, data: repeated });
       return;
     }
