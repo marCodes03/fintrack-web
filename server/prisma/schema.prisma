@@ -38,6 +38,7 @@ model Account {
   type        String    // CASH, BANK, CREDIT, SAVINGS, E_WALLET
   balance     Float     @default(0.0)
   currency    String    @default("PHP")
+  archivedAt  DateTime?
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -65,6 +66,11 @@ model Transaction {
   account       Account?  @relation("SourceAccount", fields: [accountId], references: [id], onDelete: SetNull)
   toAccountId   String?   // Destination account (for TRANSFER type)
   toAccount     Account?  @relation("DestinationAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
+  clientRequestId String?
+
+  @@unique([userId, clientRequestId])
+  @@index([userId, date])
+  @@index([userId, expenseDate])
 }
 
 model Category {
