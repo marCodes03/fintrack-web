@@ -167,7 +167,8 @@ export class BudgetsComponent implements OnInit {
             this.implementAccountId = res.data[0].id;
           }
         }
-      }
+      },
+      error: (err) => { console.warn('Failed to load accounts:', err); this.loadFailed.set(true); }
     });
 
     if (userId) {

@@ -328,7 +328,8 @@ export class DashboardComponent implements OnInit {
           if (res.success) {
             this.monthlySavingsGoal.set(res.monthlySavingsGoal);
           }
-        }
+        },
+        error: (err) => { console.warn('Failed to load savings goal:', err); this.loadFailed.set(true); }
       });
 
       this.apiService.getBudgetGoal().subscribe({
@@ -336,7 +337,8 @@ export class DashboardComponent implements OnInit {
           if (res.success) {
             this.budgetGoal.set(res.data);
           }
-        }
+        },
+        error: (err) => { console.warn('Failed to load budget goal:', err); this.loadFailed.set(true); }
       });
     }
 

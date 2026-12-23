@@ -57,6 +57,7 @@ export class SavingsComponent implements OnInit {
   protected monthlySavingsGoal = signal<number>(0);
   protected currentMonthSavings = signal<number>(0);
   protected isGoalModalOpen = signal<boolean>(false);
+  protected readonly goalError = signal<string | null>(null);
   protected localGoalValue: number | null = null;
   protected editedGoalAmount: number | null = null;
   protected readonly budgetPlans = signal<any[]>([]);
@@ -299,11 +300,19 @@ export class SavingsComponent implements OnInit {
         if (res.success) {
           this.monthlySavingsGoal.set(res.monthlySavingsGoal);
         }
-      }
+      },
+      error: (err) => { console.warn('Failed to load savings goal:', err); this.loadFailed.set(true); }
     });
   }
 
+  /** Try again after a failed load: everything the page shows is loaded again, the goal included. */
+  protected retryLoad(): void {
+    this.loadData();
+    this.loadGoal();
+  }
+
   openGoalModal(): void {
+    this.goalError.set(null);
     this.editedGoalAmount = this.monthlySavingsGoal();
     this.isGoalModalOpen.set(true);
   }
@@ -313,6 +322,7 @@ export class SavingsComponent implements OnInit {
   }
 
   saveGoal(): void {
+    this.goalError.set(null);
     const userId = this.authService.currentUser()?.id || '';
     if (!userId) return;
 
@@ -324,7 +334,8 @@ export class SavingsComponent implements OnInit {
           this.successMessage.set('Nice job! Your monthly savings goal has been updated.');
           this.closeGoalModal();
         }
-      }
+      },
+      error: (err) => this.goalError.set(err.error?.message || "Couldn't save your goal. Let's try that again.")
     });
   }
 
