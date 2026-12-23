@@ -11,6 +11,10 @@ export function assertLocalTestDb(url: string): void {
   if (host !== 'localhost' && host !== '127.0.0.1') {
     throw new Error(`Refusing to run tests: database host "${host}" is not localhost or 127.0.0.1.`);
   }
+  // A `host` or `hostaddr` query parameter makes the pg driver connect somewhere else than the URL's host.
+  if (parsed.searchParams.has('host') || parsed.searchParams.has('hostaddr')) {
+    throw new Error('Refusing to run tests: the database URL has a host or hostaddr parameter.');
+  }
   if (!dbName.endsWith('_test')) {
     throw new Error(`Refusing to run tests: database name "${dbName}" does not end in _test.`);
   }

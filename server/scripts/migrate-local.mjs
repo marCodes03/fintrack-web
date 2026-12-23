@@ -15,9 +15,21 @@ if (!name || !/^[a-z0-9_]+$/.test(name)) {
 const shadowUrl =
   process.env.MIGRATIONS_SHADOW_URL ||
   'postgresql://fintrack:fintrack_secret_password@localhost:5433/fintrack_migrations';
-const host = new URL(shadowUrl).hostname;
+const shadow = new URL(shadowUrl);
+const host = shadow.hostname;
 if (host !== 'localhost' && host !== '127.0.0.1') {
   console.error(`Refusing to run: shadow database host "${host}" is not local.`);
+  process.exit(1);
+}
+// A `host` or `hostaddr` parameter makes the driver connect somewhere else than the URL's host.
+if (shadow.searchParams.has('host') || shadow.searchParams.has('hostaddr')) {
+  console.error('Refusing to run: the shadow database URL has a host or hostaddr parameter.');
+  process.exit(1);
+}
+// Prisma resets the shadow database, so only a database made for this may be used.
+const shadowName = decodeURIComponent(shadow.pathname.replace(/^\//, ''));
+if (!shadowName.endsWith('_migrations')) {
+  console.error(`Refusing to run: shadow database "${shadowName}" does not end in _migrations.`);
   process.exit(1);
 }
 
