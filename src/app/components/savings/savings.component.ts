@@ -346,6 +346,7 @@ export class SavingsComponent implements OnInit {
     this.amount = Math.abs(tx.amount);
     this.category = tx.category;
     this.accountId = tx.accountId ?? '';
+    this.toAccountId = tx.toAccountId ?? '';
     this.isSliderOpen.set(true);
   }
 
@@ -457,6 +458,7 @@ export class SavingsComponent implements OnInit {
     if (this.accounts().length > 0) {
       this.accountId = this.accounts()[0].id;
     }
+    this.toAccountId = '';
     this.isEditMode.set(false);
     this.editingTransactionId.set(null);
   }

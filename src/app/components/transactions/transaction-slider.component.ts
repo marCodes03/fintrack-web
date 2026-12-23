@@ -1,3 +1,4 @@
+import { toLocalDate } from '../../shared/local-date';
 import { Component, Input, Output, EventEmitter, inject, signal, OnChanges, SimpleChanges } from '@angular/core';
 import { DialogDirective } from '../../shared/dialog.directive';
 import { HttpClient } from '@angular/common/http';
@@ -38,7 +39,7 @@ export class TransactionSliderComponent implements OnChanges {
     return this._editingId;
   }
 
-  @Input() type: 'INCOME' | 'EXPENSE' | 'TRANSFER' = 'EXPENSE';
+  @Input() type: 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'SAVINGS' = 'EXPENSE';
   @Input() expenseType: 'FIXED' | 'VARIABLE' = 'VARIABLE';
   @Input() description = '';
   @Input() amount: number | null = null;
@@ -46,15 +47,16 @@ export class TransactionSliderComponent implements OnChanges {
   @Input() accountId = '';
   @Input() toAccountId = '';
   @Input() transferFee: number = 0;
-  @Input() expenseDate = new Date().toISOString().split('T')[0];
+  @Input() expenseDate = toLocalDate();
 
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<void>();
 
   protected incomeCategories = signal<any[]>([]);
   protected expenseCategories = signal<any[]>([]);
+  protected savingCategories = signal<any[]>([]);
 
-  protected localType: 'INCOME' | 'EXPENSE' | 'TRANSFER' = 'EXPENSE';
+  protected localType: 'INCOME' | 'EXPENSE' | 'TRANSFER' | 'SAVINGS' = 'EXPENSE';
   protected localExpenseType: 'FIXED' | 'VARIABLE' = 'VARIABLE';
   protected localDescription = '';
   protected localAmount: number | null = null;
@@ -83,10 +85,13 @@ export class TransactionSliderComponent implements OnChanges {
       this.localDescription = this.description;
       this.localAmount = this.amount;
       this.localCategory = this.category;
-      this.localAccountId = this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : '');
-      this.localToAccountId = this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : ''));
+      // An edited record keeps exactly the accounts it has, even none: never swap in the first account.
+      this.localAccountId = this.isEditMode ? this.accountId : (this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : ''));
+      this.localToAccountId = this.isEditMode
+        ? this.toAccountId
+        : (this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : '')));
       this.localTransferFee = this.transferFee;
-      this.localExpenseDate = this.expenseDate || new Date().toISOString().split('T')[0];
+      this.localExpenseDate = this.expenseDate || toLocalDate();
       this.updateDefaultCategory();
       this.errorMessage.set(null);
       this.fieldErrors.set({});
@@ -117,6 +122,15 @@ export class TransactionSliderComponent implements OnChanges {
         }
       }
     });
+
+    this.apiService.getSavingCategories().subscribe({
+      next: (res) => {
+        if (res.success) {
+          this.savingCategories.set(res.data.filter(c => c.isActive));
+          this.updateDefaultCategory();
+        }
+      }
+    });
   }
 
   updateDefaultCategory(): void {
@@ -125,9 +139,16 @@ export class TransactionSliderComponent implements OnChanges {
       this.localCategory = this.incomeCategories()[0].name;
     } else if (this.localType === 'EXPENSE' && this.expenseCategories().length > 0) {
       this.localCategory = this.expenseCategories()[0].name;
+    } else if (this.localType === 'SAVINGS' && this.savingCategories().length > 0) {
+      this.localCategory = this.savingCategories()[0].name;
     } else if (this.localType === 'TRANSFER') {
       this.localCategory = 'Transfer';
     }
+  }
+
+  /** TRANSFER and SAVINGS both move money from one account to another. */
+  protected get movesBetweenAccounts(): boolean {
+    return this.localType === 'TRANSFER' || this.localType === 'SAVINGS';
   }
 
   onTypeChange(): void {
@@ -140,7 +161,7 @@ export class TransactionSliderComponent implements OnChanges {
     if (!this.localDescription) errors['f2'] = 'Enter a title.';
     if (!this.localAmount) errors['f3'] = 'Enter an amount above 0.';
     if (!this.localAccountId) errors['f5'] = 'Choose an account.';
-    if (this.localType === 'TRANSFER' && (!this.localToAccountId || this.localAccountId === this.localToAccountId)) errors['f6'] = 'Choose a different destination account.';
+    if (this.movesBetweenAccounts && (!this.localToAccountId || this.localAccountId === this.localToAccountId)) errors['f6'] = 'Choose two different accounts.';
     if (Object.keys(errors).length) {
       this.showFieldErrors(errors);
       return;
@@ -157,7 +178,7 @@ export class TransactionSliderComponent implements OnChanges {
       expenseType: this.localType === 'EXPENSE' ? this.localExpenseType : null,
       category: this.localType === 'TRANSFER' ? 'Transfer' : this.localCategory,
       accountId: this.localAccountId,
-      toAccountId: this.localType === 'TRANSFER' ? this.localToAccountId : null,
+      toAccountId: this.movesBetweenAccounts ? this.localToAccountId : null,
       transferFee: this.localType === 'TRANSFER' ? (this.localTransferFee || 0) : 0,
       expenseDate: this.localExpenseDate
     };

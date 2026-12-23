@@ -1,3 +1,4 @@
+import { toLocalDate } from '../../shared/local-date';
 import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
@@ -103,8 +104,8 @@ export class BudgetsComponent implements OnInit {
   protected readonly isImplementModalOpen = signal<boolean>(false);
   protected readonly implementPlanId = signal<string | null>(null);
   protected readonly implementPlanName = signal<string>('');
-  protected implementStartDate = new Date().toISOString().split('T')[0];
-  protected implementEndDate = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
+  protected implementStartDate = toLocalDate();
+  protected implementEndDate = toLocalDate(new Date(Date.now() + 14 * 86400000));
   protected implementAccountId = '';
   protected implementExpenseAccountId = '';
   protected implementSavingsAccountId = '';
@@ -262,12 +263,6 @@ export class BudgetsComponent implements OnInit {
     const year = today.getFullYear();
     const month = today.getMonth(); // 0-11
 
-    const formatLocalDate = (d: Date) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    };
 
     const startDateObj = new Date(year, month, startDay);
     let endDateObj: Date;
@@ -277,8 +272,8 @@ export class BudgetsComponent implements OnInit {
       endDateObj = new Date(year, month + 1, endDay);
     }
 
-    this.implementStartDate = formatLocalDate(startDateObj);
-    this.implementEndDate = formatLocalDate(endDateObj);
+    this.implementStartDate = toLocalDate(startDateObj);
+    this.implementEndDate = toLocalDate(endDateObj);
 
     if (this.accounts().length > 0) {
       if (!this.implementAccountId) this.implementAccountId = this.accounts()[0].id;
@@ -308,14 +303,8 @@ export class BudgetsComponent implements OnInit {
       const newStart = new Date(year, month, day);
       const newEnd = new Date(newStart.getTime() + durationMs);
 
-      const formatLocalDate = (d: Date) => {
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const dy = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${dy}`;
-      };
 
-      this.implementEndDate = formatLocalDate(newEnd);
+      this.implementEndDate = toLocalDate(newEnd);
     } catch (e) {
       console.error(e);
     }

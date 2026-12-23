@@ -94,7 +94,9 @@ export class SavingsSliderComponent implements OnChanges {
     }
 
     const sourceAcc = this.accounts.find(a => a.id === this.localAccountId);
-    const availableBalance = sourceAcc ? sourceAcc.balance : 0;
+    // When editing with the same source account, the old amount is already taken out of that balance.
+    const sameSourceAsSaved = this.isEditMode && this.localAccountId === this.accountId;
+    const availableBalance = (sourceAcc ? sourceAcc.balance : 0) + (sameSourceAsSaved ? Math.abs(this.amount ?? 0) : 0);
 
     if (Math.abs(this.localAmount ?? 0) > availableBalance) {
       const accName = sourceAcc ? sourceAcc.name : 'Selected Source Account';

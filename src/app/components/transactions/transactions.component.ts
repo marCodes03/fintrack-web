@@ -1,3 +1,4 @@
+import { toLocalDate } from '../../shared/local-date';
 import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
@@ -61,7 +62,8 @@ export class TransactionsComponent implements OnInit {
   protected accountId = '';
   protected toAccountId = '';
   protected transferFee = 0;
-  protected expenseDate = '';
+  protected expenseType: 'FIXED' | 'VARIABLE' = 'VARIABLE';
+  protected expenseDate = toLocalDate();
 
   // Confirm Delete Modal state
   protected readonly isDeleteModalOpen = signal<boolean>(false);
@@ -274,6 +276,8 @@ export class TransactionsComponent implements OnInit {
     this.accountId = tx.accountId ?? '';
     this.toAccountId = tx.toAccountId ?? '';
     this.transferFee = tx.transferFee ?? 0;
+    this.expenseType = (tx.expenseType as 'FIXED' | 'VARIABLE') || 'VARIABLE';
+    this.expenseDate = tx.expenseDate ? tx.expenseDate.split('T')[0] : toLocalDate(new Date(tx.date));
     this.isSliderOpen.set(true);
   }
 
@@ -381,6 +385,8 @@ export class TransactionsComponent implements OnInit {
     this.amount = null;
     this.transferFee = 0;
     this.type = 'EXPENSE';
+    this.expenseType = 'VARIABLE';
+    this.expenseDate = toLocalDate();
     this.category = '';
     if (this.accounts().length > 0) {
       this.accountId = this.accounts()[0].id;

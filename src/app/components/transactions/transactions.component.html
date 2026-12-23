@@ -241,6 +241,15 @@
   [isEditMode]="isEditMode()"
   [editingId]="editingTransactionId()"
   [accounts]="accounts()"
+  [type]="$any(type)"
+  [expenseType]="expenseType"
+  [description]="description"
+  [amount]="amount"
+  [category]="category"
+  [accountId]="accountId"
+  [toAccountId]="toAccountId"
+  [transferFee]="transferFee"
+  [expenseDate]="expenseDate"
   (close)="closeSlider()"
   (saved)="onSaved()">
 </app-transaction-slider>

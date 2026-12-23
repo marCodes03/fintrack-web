@@ -1,3 +1,4 @@
+import { toLocalDate } from '../../shared/local-date';
 import { Component, Input, Output, EventEmitter, inject, signal, OnChanges, SimpleChanges } from '@angular/core';
 import { DialogDirective } from '../../shared/dialog.directive';
 import { HttpClient } from '@angular/common/http';
@@ -28,7 +29,7 @@ export class ExpenseSliderComponent implements OnChanges {
   @Input() category = '';
   @Input() accountId = '';
   @Input() expenseType: 'FIXED' | 'VARIABLE' = 'VARIABLE';
-  @Input() expenseDate: string = new Date().toISOString().split('T')[0];
+  @Input() expenseDate: string = toLocalDate();
 
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<void>();
@@ -59,7 +60,7 @@ export class ExpenseSliderComponent implements OnChanges {
       this.localCategory = this.category || (this.categories.length > 0 ? this.categories[0].name : '');
       this.localAccountId = this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : '');
       this.localExpenseType = this.expenseType;
-      this.localExpenseDate = this.expenseDate || new Date().toISOString().split('T')[0];
+      this.localExpenseDate = this.expenseDate || toLocalDate();
       this.errorMessage.set(null);
       this.fieldErrors.set({});
     }

@@ -1,3 +1,4 @@
+import { toLocalDate } from '../../shared/local-date';
 import { LoadErrorComponent } from '../../shared/load-error.component';
 import { AmountComponent } from '../../shared/amount.component';
 import { IconComponent } from '../icon/icon.component';
@@ -60,7 +61,7 @@ export class ExpensesComponent implements OnInit {
   protected category = '';
   protected accountId = '';
   protected expenseType: 'FIXED' | 'VARIABLE' = 'VARIABLE';
-  protected expenseDate: string = new Date().toISOString().split('T')[0];
+  protected expenseDate: string = toLocalDate();
 
   // Confirm Delete Modal state
   protected readonly isDeleteModalOpen = signal<boolean>(false);
@@ -274,7 +275,7 @@ export class ExpensesComponent implements OnInit {
     this.category = tx.category;
     this.accountId = tx.accountId ?? '';
     this.expenseType = (tx.expenseType as 'FIXED' | 'VARIABLE') || 'VARIABLE';
-    this.expenseDate = tx.expenseDate ? tx.expenseDate.split('T')[0] : new Date().toISOString().split('T')[0];
+    this.expenseDate = tx.expenseDate ? tx.expenseDate.split('T')[0] : toLocalDate();
     this.isSliderOpen.set(true);
   }
 
@@ -382,7 +383,7 @@ export class ExpensesComponent implements OnInit {
     this.amount = null;
     this.category = this.expenseCategories().length > 0 ? this.expenseCategories()[0].name : '';
     this.expenseType = 'VARIABLE';
-    this.expenseDate = new Date().toISOString().split('T')[0];
+    this.expenseDate = toLocalDate();
   }
 
   openResetModal(): void {
