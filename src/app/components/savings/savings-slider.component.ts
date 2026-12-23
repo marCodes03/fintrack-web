@@ -54,17 +54,27 @@ export class SavingsSliderComponent implements OnChanges {
   /** One ID per new record, kept across retries so a repeated save cannot create a second record. */
   private requestId: string | null = null;
 
+  private fillEmptyChoices(): void {
+    if (!this.localCategory && this.savingsCategories().length > 0) this.localCategory = this.savingsCategories()[0].name;
+    if (!this.localAccountId && this.accounts.length > 0) this.localAccountId = this.accounts[0].id;
+    if (!this.localToAccountId && this.accounts.length > 0) this.localToAccountId = this.accounts.length > 1 ? this.accounts[1].id : this.accounts[0].id;
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.isOpen) {
-      if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
-      this.localDescription = this.description;
-      this.localAmount = this.amount;
-      this.localCategory = this.category || (this.savingsCategories().length > 0 ? this.savingsCategories()[0].name : '');
-      this.localAccountId = this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : '');
-      this.localToAccountId = this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : ''));
-      this.errorMessage.set(null);
-      this.fieldErrors.set({});
+    if (!this.isOpen) return;
+    if (!changes['isOpen'] && !changes['editingId']) {
+      // Lists that arrive while the form is open only fill empty choices. What the person typed stays.
+      if (!this.isEditMode) this.fillEmptyChoices();
+      return;
     }
+    if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
+    this.localDescription = this.description;
+    this.localAmount = this.amount;
+    this.localCategory = this.category || (this.savingsCategories().length > 0 ? this.savingsCategories()[0].name : '');
+    this.localAccountId = this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : '');
+    this.localToAccountId = this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : ''));
+    this.errorMessage.set(null);
+    this.fieldErrors.set({});
   }
 
   constructor() {

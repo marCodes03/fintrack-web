@@ -82,25 +82,35 @@ export class TransactionSliderComponent implements OnChanges {
   /** One ID per new record, kept across retries so a repeated save cannot create a second record. */
   private requestId: string | null = null;
 
+  private fillEmptyChoices(): void {
+    if (!this.localAccountId && this.accounts.length > 0) this.localAccountId = this.accounts[0].id;
+    if (!this.localToAccountId && this.accounts.length > 0) this.localToAccountId = this.accounts.length > 1 ? this.accounts[1].id : this.accounts[0].id;
+    this.updateDefaultCategory();
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.isOpen) {
-      if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
-      this.localType = this.type;
-      this.localExpenseType = this.expenseType;
-      this.localDescription = this.description;
-      this.localAmount = this.amount;
-      this.localCategory = this.category;
-      // An edited record keeps exactly the accounts it has, even none: never swap in the first account.
-      this.localAccountId = this.isEditMode ? this.accountId : (this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : ''));
-      this.localToAccountId = this.isEditMode
-        ? this.toAccountId
-        : (this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : '')));
-      this.localTransferFee = this.transferFee;
-      this.localExpenseDate = this.expenseDate || toLocalDate();
-      this.updateDefaultCategory();
-      this.errorMessage.set(null);
-      this.fieldErrors.set({});
+    if (!this.isOpen) return;
+    if (!changes['isOpen'] && !changes['editingId']) {
+      // Lists that arrive while the form is open only fill empty choices. What the person typed stays.
+      if (!this.isEditMode) this.fillEmptyChoices();
+      return;
     }
+    if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
+    this.localType = this.type;
+    this.localExpenseType = this.expenseType;
+    this.localDescription = this.description;
+    this.localAmount = this.amount;
+    this.localCategory = this.category;
+    // An edited record keeps exactly the accounts it has, even none: never swap in the first account.
+    this.localAccountId = this.isEditMode ? this.accountId : (this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : ''));
+    this.localToAccountId = this.isEditMode
+      ? this.toAccountId
+      : (this.toAccountId || (this.accounts.length > 1 ? this.accounts[1].id : (this.accounts.length > 0 ? this.accounts[0].id : '')));
+    this.localTransferFee = this.transferFee;
+    this.localExpenseDate = this.expenseDate || toLocalDate();
+    this.updateDefaultCategory();
+    this.errorMessage.set(null);
+    this.fieldErrors.set({});
   }
 
   constructor() {

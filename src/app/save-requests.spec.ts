@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { AccountSliderComponent } from './components/accounts/account-slider.component';
 import { IncomeSliderComponent } from './components/income/income-slider.component';
+import { ExpenseSliderComponent } from './components/expenses/expense-slider.component';
 
 function setup() {
   const store = new Map<string, string>();
@@ -102,3 +103,70 @@ describe('account form balance', () => {
     expect(slider.errorMessage()).toBe('x');
   });
 });
+
+describe('forms keep what the person typed when a list reloads (A4)', () => {
+  it('account form: after BALANCE_CHANGED and a reload the typed values and message stay, and the next PUT uses the new balance', () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(AccountSliderComponent);
+    fixture.componentRef.setInput('isEditMode', true);
+    fixture.componentRef.setInput('editingId', 'a1');
+    fixture.componentRef.setInput('name', 'Visa');
+    fixture.componentRef.setInput('type', 'BANK');
+    fixture.componentRef.setInput('balance', 100);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+    const slider = fixture.componentInstance as any;
+    slider.localName = 'My bank';
+    slider.localBalance = 500;
+    slider.onSubmit();
+    http.expectOne(r => r.method === 'PUT').flush({ success: false, code: 'BALANCE_CHANGED', message: 'Moved.' }, { status: 409, statusText: 'Conflict' });
+
+    // The page reloads the accounts and passes the fresh balance to the open form.
+    fixture.componentRef.setInput('balance', 130);
+    fixture.detectChanges();
+    expect(slider.localName).toBe('My bank');
+    expect(slider.localBalance).toBe(500);
+    expect(slider.errorMessage()).toBe('Moved.');
+    expect(fixture.nativeElement.textContent).toContain('Balance is now');
+
+    slider.onSubmit();
+    expect(http.expectOne(r => r.method === 'PUT').request.body).toEqual({ name: 'My bank', type: 'BANK', balance: 500, expectedBalance: 130 });
+  });
+
+  it('a new expense form opened before the accounts load still gets a default account', () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(ExpenseSliderComponent);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+    http.match(() => true);
+    const slider = fixture.componentInstance as any;
+    expect(slider.localAccountId).toBe('');
+    slider.localDescription = 'Lunch';
+
+    fixture.componentRef.setInput('accounts', [{ id: 'a1', name: 'Bank', type: 'BANK', balance: 0, currency: 'PHP' }]);
+    fixture.componentRef.setInput('categories', [{ id: 'c1', name: 'Food', isActive: true }]);
+    fixture.detectChanges();
+    expect(slider.localAccountId).toBe('a1');
+    expect(slider.localCategory).toBe('Food');
+    expect(slider.localDescription).toBe('Lunch');
+  });
+});
+
+describe('account form leftover decimals (A5)', () => {
+  it('sends expectedBalance in exact centavos', () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(AccountSliderComponent);
+    fixture.componentRef.setInput('isEditMode', true);
+    fixture.componentRef.setInput('editingId', 'a1');
+    fixture.componentRef.setInput('name', 'Bank');
+    fixture.componentRef.setInput('type', 'BANK');
+    fixture.componentRef.setInput('balance', 0.1 + 0.2);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+    const slider = fixture.componentInstance as any;
+    slider.localBalance = 5;
+    slider.onSubmit();
+    expect(http_put(http).request.body.expectedBalance).toBe(0.3);
+  });
+});
+function http_put(http: HttpTestingController) { return http.expectOne(r => r.method === 'PUT'); }

@@ -4,11 +4,12 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ApiService, RefAccountType } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
+import { AmountComponent } from '../../shared/amount.component';
 
 @Component({
   selector: 'app-account-slider',
   standalone: true,
-  imports: [DialogDirective, FormsModule],
+  imports: [DialogDirective, FormsModule, AmountComponent],
   templateUrl: './account-slider.component.html'
 })
 export class AccountSliderComponent implements OnChanges {
@@ -35,6 +36,8 @@ export class AccountSliderComponent implements OnChanges {
   protected localBalance: number | null = null;
 
   protected readonly isLoading = signal<boolean>(false);
+  /** Set when the server says the balance moved: the form then shows the current one under the field. */
+  protected readonly balanceMoved = signal<boolean>(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly fieldErrors = signal<Record<string, string>>({});
@@ -47,7 +50,9 @@ export class AccountSliderComponent implements OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.isOpen) {
+    // Only a new open or another account resets the form. Reloaded balances must not erase what the person typed.
+    if (this.isOpen && (changes['isOpen'] || changes['editingId'])) {
+      this.balanceMoved.set(false);
       this.localName = this.name;
       this.localType = this.type;
       // Cards are stored as a negative balance but shown as the amount owed
@@ -82,7 +87,8 @@ export class AccountSliderComponent implements OnChanges {
       };
       if (Math.round(signed * 100) !== Math.round(stored * 100)) {
         payload.balance = signed;
-        payload.expectedBalance = stored;
+        // Old balances can carry float dust such as 0.30000000000000004: send exact centavos.
+        payload.expectedBalance = Math.round(stored * 100) / 100;
       }
       this.http.put(`${this.apiService.apiUrl}/accounts/${this.editingId}`, payload).subscribe({
         next: () => {
@@ -94,7 +100,10 @@ export class AccountSliderComponent implements OnChanges {
           this.isLoading.set(false);
           this.errorMessage.set(err.error?.message || "Failed to save account details. Let's try that again.");
           // The balance moved since the form opened: reload the accounts so the next try starts from the real number.
-          if (err.error?.code === 'BALANCE_CHANGED') this.stale.emit();
+          if (err.error?.code === 'BALANCE_CHANGED') {
+            this.balanceMoved.set(true);
+            this.stale.emit();
+          }
         }
       });
     } else {
