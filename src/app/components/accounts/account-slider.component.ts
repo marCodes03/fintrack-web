@@ -49,10 +49,21 @@ export class AccountSliderComponent implements OnChanges {
     setTimeout(() => document.getElementById('account-slider-' + first)?.focus());
   }
 
+  /** The stored balance the person last saw in this form. Only this may be sent as expectedBalance. */
+  private seenBalance: number | null = null;
+  private awaitingReload = false;
+
   ngOnChanges(changes: SimpleChanges): void {
+    if (this.isOpen && this.awaitingReload && changes['balance'] && !changes['isOpen'] && !changes['editingId']) {
+      this.awaitingReload = false;
+      this.seenBalance = this.balance;
+      this.balanceMoved.set(true);
+    }
     // Only a new open or another account resets the form. Reloaded balances must not erase what the person typed.
     if (this.isOpen && (changes['isOpen'] || changes['editingId'])) {
       this.balanceMoved.set(false);
+      this.awaitingReload = false;
+      this.seenBalance = this.balance;
       this.localName = this.name;
       this.localType = this.type;
       // Cards are stored as a negative balance but shown as the amount owed
@@ -80,7 +91,7 @@ export class AccountSliderComponent implements OnChanges {
     if (this.isEditMode && this.editingId) {
       // Send the balance only when the person changed it, with the one they saw as expectedBalance.
       // A rename alone must never move money or record an adjustment.
-      const stored = this.balance ?? 0;
+      const stored = this.seenBalance ?? 0;
       const payload: { name: string; type: string; balance?: number; expectedBalance?: number } = {
         name: this.localName.trim(),
         type: this.localType
@@ -101,7 +112,7 @@ export class AccountSliderComponent implements OnChanges {
           this.errorMessage.set(err.error?.message || "Failed to save account details. Let's try that again.");
           // The balance moved since the form opened: reload the accounts so the next try starts from the real number.
           if (err.error?.code === 'BALANCE_CHANGED') {
-            this.balanceMoved.set(true);
+            this.awaitingReload = true;
             this.stale.emit();
           }
         }
