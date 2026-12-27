@@ -2,7 +2,7 @@ import { EntryInput, EntryPatch, TX_TYPES, TxType } from '../services/ledger.ser
 
 export type Validated<T> = { ok: true; value: T } | { ok: false; message: string };
 
-const MAX_AMOUNT = 999_999_999.99;
+export const MAX_AMOUNT = 999_999_999.99;
 const MONEY_TEXT = /^\d+(\.\d{1,2})?$/;
 
 const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });

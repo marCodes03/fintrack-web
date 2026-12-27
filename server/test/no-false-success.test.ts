@@ -211,6 +211,34 @@ describe('PUT /api/user/savings-goal', () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).monthlySavingsGoal).toBe(700);
   });
 
+  const putGoal = (body?: object) => {
+    const r = request(app).put('/api/user/savings-goal').set('Cookie', user.cookie).set(CSRF_HEADERS);
+    return body === undefined ? r : r.send(body);
+  };
+
+  it('a request with no body answers 400, not 500', async () => {
+    const res = await putGoal();
+    expect([res.status, res.body.message]).toEqual([400, 'Enter a goal of 0 or more.']);
+  });
+
+  it('a goal above 999,999,999.99 is refused with the maximum in the message, and the saved goal does not change', async () => {
+    await prisma.user.update({ where: { id: user.id }, data: { monthlySavingsGoal: 700 } });
+    const res = await putGoal({ monthlySavingsGoal: 1000000000 });
+    expect([res.status, res.body.message]).toEqual([400, 'Enter a goal of 999,999,999.99 or less.']);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).monthlySavingsGoal).toBe(700);
+  });
+
+  it('a goal of exactly 999,999,999.99 is saved', async () => {
+    const res = await putGoal({ monthlySavingsGoal: 999999999.99 });
+    expect([res.status, res.body.monthlySavingsGoal]).toEqual([200, 999999999.99]);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).monthlySavingsGoal).toBe(999999999.99);
+  });
+
+  it('a goal with 3 decimals still gets the decimals message', async () => {
+    const res = await putGoal({ monthlySavingsGoal: 100.456 });
+    expect([res.status, res.body.message]).toEqual([400, 'Enter a goal of 0 or more, with up to 2 decimals.']);
+  });
+
   it('accepts 0 and a positive number', async () => {
     for (const v of [0, 2500.5]) {
       const res = await request(app).put('/api/user/savings-goal').set('Cookie', user.cookie).set(CSRF_HEADERS).send({ monthlySavingsGoal: v });

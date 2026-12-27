@@ -11,7 +11,7 @@ import {
 import { BudgetOrchestrator } from '../services/budget.orchestrator';
 import { activateBudgetPlan, buildPlanEntries, deleteBudgetPlanInDb, periodLabel } from '../execution/budget.execution';
 import { LedgerAccount, LedgerError, computeBalances } from '../services/ledger.service';
-import { readDate, readMoney } from '../utils/validateEntry';
+import { MAX_AMOUNT, readDate, readMoney } from '../utils/validateEntry';
 import { itemAccountIds, validatePlanBody } from '../utils/validatePlan';
 import { requireAuth } from '../middleware/auth.middleware';
 import { canUseMockFallback } from '../utils/dbErrors';
@@ -313,10 +313,14 @@ router.get('/user/savings-goal', requireAuth, async (req: Request, res: Response
 });
 
 router.put('/user/savings-goal', requireAuth, async (req: Request, res: Response) => {
-  const { monthlySavingsGoal } = req.body;
+  const { monthlySavingsGoal } = req.body ?? {};
   const userId = req.userId as string;
   if (typeof monthlySavingsGoal !== 'number' || !Number.isFinite(monthlySavingsGoal) || monthlySavingsGoal < 0) {
     res.status(400).json({ success: false, message: 'Enter a goal of 0 or more.' });
+    return;
+  }
+  if (monthlySavingsGoal > MAX_AMOUNT) {
+    res.status(400).json({ success: false, message: 'Enter a goal of 999,999,999.99 or less.' });
     return;
   }
   if (readMoney(monthlySavingsGoal) === null) {
