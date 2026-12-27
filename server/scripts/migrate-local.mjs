@@ -14,7 +14,7 @@ if (!name || !/^[a-z0-9_]+$/.test(name)) {
 
 const shadowUrl =
   process.env.MIGRATIONS_SHADOW_URL ||
-  'postgresql://fintrack:fintrack_secret_password@localhost:5433/fintrack_migrations';
+  'postgresql://fintrack:fintrack_secret_password@localhost:3332/fintrack_migrations';
 const shadow = new URL(shadowUrl);
 const host = shadow.hostname;
 if (host !== 'localhost' && host !== '127.0.0.1') {

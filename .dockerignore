@@ -1,0 +1,10 @@
+# Only what the web build needs. Secrets and the server stay out of the image.
+*
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig*.json
+!.postcssrc.json
+!public
+!src
+!docker/nginx.conf

@@ -55,6 +55,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "port": 3333
+          },
           "configurations": {
             "production": {
               "buildTarget": "fintrack-web:build:production"

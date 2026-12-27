@@ -20,4 +20,4 @@ export function assertLocalTestDb(url: string): void {
   }
 }
 
-export const DEFAULT_TEST_DB_URL = 'postgresql://fintrack:fintrack_secret_password@localhost:5433/fintrack_test';
+export const DEFAULT_TEST_DB_URL = 'postgresql://fintrack:fintrack_secret_password@localhost:3332/fintrack_test';

@@ -1,5 +1,5 @@
-version: '3.8'
-
+# FinTrack on this computer: database 3332, web 3333, API 3334 (D-058).
+# Local use only. It never reads server/.env, so it cannot reach the production database.
 services:
   postgres:
     image: postgres:16-alpine
@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: fintrack_secret_password
       POSTGRES_DB: fintrack_db
     ports:
-      - "5433:5432"
+      - "3332:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,6 +18,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  api:
+    build: ./server
+    container_name: fintrack-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Not production: a plain-http cookie works, and sign-up codes show on the page instead of by email.
+      NODE_ENV: development
+      PORT: 3334
+      DATABASE_URL: postgresql://fintrack:fintrack_secret_password@postgres:5432/fintrack_db
+      DIRECT_URL: postgresql://fintrack:fintrack_secret_password@postgres:5432/fintrack_db
+      JWT_SECRET: local-docker-only-not-a-real-secret
+      CORS_ORIGINS: http://localhost:3333,http://127.0.0.1:3333
+      TRUST_PROXY_HOPS: 0
+      # No mail server here: sending fails at once and the code is shown on the page.
+      SMTP_HOST: localhost
+    ports:
+      - "3334:3334"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3334/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  web:
+    build: .
+    container_name: fintrack-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3333:80"
 
 volumes:
   postgres_data:

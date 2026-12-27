@@ -16,18 +16,18 @@ Angular 22 (standalone, Signals, Tailwind 4) → Express (TypeScript) → Prisma
 - Mock IDs use prefixes: `user-mock-`, `acc-mock-`, `tx-mock-`, `bp-`, `bg-mock-`.
 
 ## API client
-- `ApiService.apiUrl` is the single source of the base URL; `AuthService` and the auth interceptor read it. `localhost`/`127.0.0.1` uses `http://<hostname>:4902/api` (the server default port is 3000, so `server/.env` sets `PORT=4902`, see D-021). Anything else uses `/api`, which `vercel.json` rewrites to the Render API so the httpOnly session cookie stays first-party (D-031).
+- `ApiService.apiUrl` is the single source of the base URL; `AuthService` and the auth interceptor read it. `localhost`/`127.0.0.1` uses `http://<hostname>:3334/api` (the server default port is 3000, so `server/.env` sets `PORT=3334`, see D-058). Anything else uses `/api`, which `vercel.json` rewrites to the Render API so the httpOnly session cookie stays first-party (D-031).
 
 ## Database and migrations
 - Prisma with `DATABASE_URL` (pooled) and `DIRECT_URL` (direct, for migrations), for Supabase.
 - Migrations: `init`, `add_reviews`, `add_email_verified` and `archive_accounts_and_request_ids` (adds `Account.archivedAt`, `Transaction.clientRequestId`, a unique index on `(userId, clientRequestId)` and date indexes; additive only).
 - Safety rules: `.agents/skills/db-safeguard/SKILL.md`. No `db push` on production, and schema changes must be additive.
 - Seed script: `server/prisma/seed.js`.
-- Tests: `cd server && npm test` (Vitest + Supertest) against the local `fintrack_test` database. Start Postgres with `docker compose up -d` (host port 5433) and create `fintrack_test` and `fintrack_migrations` once with `docker exec fintrack-postgres createdb -U fintrack <name>`. The setup refuses any non-local database (including a `host` or `hostaddr` URL parameter) and any name that is not letters, digits or underscores ending in `_test`. `migrate:local` does the same for a `..._migrations` shadow database. Write migrations with `npm run migrate:local -- <name>`, never `migrate dev` (D-047).
+- Tests: `cd server && npm test` (Vitest + Supertest) against the local `fintrack_test` database. Start Postgres with `docker compose up -d postgres` (host port 3332) and create `fintrack_test` and `fintrack_migrations` once with `docker exec fintrack-postgres createdb -U fintrack <name>`. The setup refuses any non-local database (including a `host` or `hostaddr` URL parameter) and any name that is not letters, digits or underscores ending in `_test`. `migrate:local` does the same for a `..._migrations` shadow database. Write migrations with `npm run migrate:local -- <name>`, never `migrate dev` (D-047).
 
 ## Hosting
 - Frontend: Vercel. `vercel.json` rewrites all paths to `index.html` (SPA).
-- API: Render. Database: Supabase PostgreSQL. `docker-compose.yml` is for local Postgres.
+- API: Render. Database: Supabase PostgreSQL. `docker-compose.yml` is for local use only: database on 3332, web on 3333, API on 3334 (D-058). `docker compose up -d --build` starts all three and rebuilds after a code change. It uses its own settings and never reads `server/.env`. The API applies the migrations and the seed on start, like Render. Sign-up codes show on the page, because no email is sent.
 
 ## Known gaps
 - CORS is credentialed with an explicit origin list (`CORS_ORIGINS`). Any localhost port is also allowed outside production.

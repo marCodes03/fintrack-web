@@ -219,7 +219,7 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 
 ## D-021 — Local dev ports: web 4901, API 4902
 - **Date:** 2026-11-19
-- **Status:** Accepted
+- **Status:** Superseded by D-058
 - **Context:** The default ports (4200, 3000) were already in use on the dev machine.
 - **Decision:** Run the Angular app on 4901 (`ng serve --port 4901`) and the API on 4902 (`PORT` in `server/.env`). The localhost API URL in `api.service.ts` and `auth.service.ts` now points to 4902.
 - **Alternatives:** Keep the defaults and free the ports.
@@ -531,3 +531,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Round bad amounts silently; check only on activation.
 - **Consequences:** An old page that sends an amount with 3 decimals now gets a message instead of a rounded plan.
 - **Affected features:** [budget plans](features/budget-plans.md)
+
+## D-058 — Local ports 3332 to 3334, and Docker runs the database, web and API
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** The local ports overlapped with another project of Marco's, and Docker ran only the database. This replaces the ports in D-021 and the 5433 in D-047.
+- **Decision:** Database on 3332, web on 3333, API on 3334, with or without Docker. `docker compose up -d --build` starts all three. The Docker API uses settings written in `docker-compose.yml` and never reads `server/.env`, which may point to production. It runs outside production mode, so sign-up codes show on the page.
+- **Alternatives:** Pass `server/.env` to the container; run the Angular dev server in Docker with live reload; keep Docker for the database only.
+- **Consequences:** A `server/.env` used without Docker needs `PORT=3334`, and port 3332 in any URL for the Docker database. The Docker web app needs a rebuild after a code change. Render and Vercel are not affected.
+- **Affected features:** [platform](features/platform.md)

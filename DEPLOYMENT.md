@@ -94,7 +94,7 @@ If you want to run migrations from your local machine:
 
 The client has a single API base URL, `apiUrl` in [api.service.ts](src/app/services/api.service.ts). `AuthService` and the HTTP interceptor both read it from there.
 
-- **Local dev** (`localhost` / `127.0.0.1`): `http://<hostname>:4902/api`. The server's own default port is `3000`, so set `PORT=4902` in `server/.env` (see D-021 in `docs/decision.md`).
+- **Local dev** (`localhost` / `127.0.0.1`): `http://<hostname>:3334/api`. The server's own default port is `3000`, so set `PORT=3334` in `server/.env` (see D-058 in `docs/decision.md`).
 - **Production**: `/api` (same origin). The session cookie is httpOnly, so the browser must see the API as first-party. [vercel.json](vercel.json) proxies it to Render:
   ```json
   { "source": "/api/:path*", "destination": "https://fintrack-api-env1.onrender.com/api/:path*" }

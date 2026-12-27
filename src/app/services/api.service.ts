@@ -129,7 +129,7 @@ export class ApiService {
   // Local dev calls the API on the same host the page was served from (localhost or 127.0.0.1) so the
   // session cookie stays same-site. Production uses the same-origin /api path, which Vercel rewrites to Render.
   readonly apiUrl = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-    ? `http://${window.location.hostname}:4902/api`
+    ? `http://${window.location.hostname}:3334/api`
     : '/api';
   private baseUrl = this.apiUrl;
 
