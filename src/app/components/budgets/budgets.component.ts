@@ -274,6 +274,7 @@ export class BudgetsComponent implements OnInit {
     } else {
       endDateObj = new Date(year, month + 1, endDay);
     }
+    endDateObj = this.capPeriodEnd(startDateObj, endDateObj);
 
     this.implementStartDate = toLocalDate(startDateObj);
     this.implementEndDate = toLocalDate(endDateObj);
@@ -282,6 +283,12 @@ export class BudgetsComponent implements OnInit {
       if (!this.implementAccountId) this.implementAccountId = this.accounts()[0].id;
     }
     this.isImplementModalOpen.set(true);
+  }
+
+  /** A period ends at the latest the day before the same day next month, so February never runs into March. */
+  private capPeriodEnd(start: Date, end: Date): Date {
+    const last = new Date(start.getFullYear(), start.getMonth() + 1, start.getDate() - 1);
+    return end > last ? last : end;
   }
 
   onStartDateChange(newDateStr: string): void {
@@ -302,7 +309,7 @@ export class BudgetsComponent implements OnInit {
       const durationMs = d2.getTime() - d1.getTime();
 
       const newStart = new Date(year, month, day);
-      const newEnd = new Date(newStart.getTime() + durationMs);
+      const newEnd = this.capPeriodEnd(newStart, new Date(newStart.getTime() + durationMs));
 
 
       this.implementEndDate = toLocalDate(newEnd);

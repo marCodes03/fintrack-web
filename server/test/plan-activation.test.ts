@@ -189,6 +189,13 @@ describe('the same period twice', () => {
     expect(await bal(bank)).toBe(200);
   });
 
+  it('a February period followed by a March period of the same plan both succeed', async () => {
+    const plan = await makePlan(user, [income(100)]);
+    expect((await activate(user, plan.id, dates('2027-02-01', '2027-02-28', bank.id))).status).toBe(200);
+    expect((await activate(user, plan.id, dates('2027-03-01', '2027-03-30', bank.id))).status).toBe(200);
+    expect(await bal(bank)).toBe(200);
+  });
+
   it('after the period\'s transactions are deleted, the plan can be activated again', async () => {
     const plan = await makePlan(user, [income(100)]);
     expect((await activate(user, plan.id, { ...dec, accountId: bank.id })).status).toBe(200);

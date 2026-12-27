@@ -35,6 +35,47 @@ function setup() {
   return { http, fixture, page, answerLoads, text };
 }
 
+describe('Period end dates (Task 1)', () => {
+  afterEach(() => vi.useRealTimers());
+  const monthly = (startDay: number, endDay: number) => ({ ...plan, timeframe: JSON.stringify({ details: { startDay, endDay } }) });
+  const open = (today: Date, p: any) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(today);
+    const ctx = setup();
+    ctx.page.openImplementModal(p);
+    return ctx.page;
+  };
+
+  it('a: day 1 to 30 opened in February 2027 ends on 28 February', () => {
+    const page = open(new Date(2027, 1, 10), monthly(1, 30));
+    expect([page.implementStartDate, page.implementEndDate]).toEqual(['2027-02-01', '2027-02-28']);
+  });
+
+  it('b: the same plan opened in March 2027 ends on 30 March', () => {
+    const page = open(new Date(2027, 2, 10), monthly(1, 30));
+    expect([page.implementStartDate, page.implementEndDate]).toEqual(['2027-03-01', '2027-03-30']);
+  });
+
+  it('c: changing the start date to 1 February 2027 gives 28 February', () => {
+    const page = open(new Date(2027, 2, 10), monthly(1, 30));
+    page.onStartDateChange('2027-02-01');
+    expect(page.implementEndDate).toBe('2027-02-28');
+  });
+
+  it('d: day 1 to 15 in December 2026 keeps its end date', () => {
+    expect(open(new Date(2026, 11, 5), monthly(1, 15)).implementEndDate).toBe('2026-12-15');
+  });
+
+  it('d: day 16 to 30 in December 2026 keeps its end date', () => {
+    expect(open(new Date(2026, 11, 5), monthly(16, 30)).implementEndDate).toBe('2026-12-30');
+  });
+
+  it('e: a plan from day 25 to day 5 still ends in the next month', () => {
+    const page = open(new Date(2026, 11, 5), monthly(25, 5));
+    expect([page.implementStartDate, page.implementEndDate]).toEqual(['2026-12-25', '2027-01-05']);
+  });
+});
+
 describe('Activate-plan dialog (3.3)', () => {
   it('sends only the dates, the account and execute', () => {
     const { http, fixture, page } = setup();
