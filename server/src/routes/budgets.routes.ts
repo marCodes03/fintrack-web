@@ -12,10 +12,23 @@ import { BudgetOrchestrator } from '../services/budget.orchestrator';
 import { activateBudgetPlan, buildPlanEntries, deleteBudgetPlanInDb, periodLabel } from '../execution/budget.execution';
 import { LedgerAccount, LedgerError, computeBalances } from '../services/ledger.service';
 import { readDate } from '../utils/validateEntry';
+import { itemAccountIds, validatePlanBody } from '../utils/validatePlan';
 import { requireAuth } from '../middleware/auth.middleware';
 import { canUseMockFallback } from '../utils/dbErrors';
 
 const router = Router();
+
+/** True when every account ID belongs to the user. Archived accounts count: only ownership is checked when a plan is saved. */
+async function ownsAccounts(userId: string, ids: string[]): Promise<boolean> {
+  if (ids.length === 0) return true;
+  try {
+    return (await prisma.account.count({ where: { id: { in: ids }, userId } })) === ids.length;
+  } catch (err) {
+    // Development only: with the database unreachable the plan itself falls back to the in-memory store.
+    if (!canUseMockFallback(err)) throw err;
+    return ids.every(id => mockAccounts.some(a => a.id === id && a.userId === userId));
+  }
+}
 
 // GET /api/budget-plans
 router.get('/budget-plans', requireAuth, async (req: Request, res: Response) => {
@@ -29,13 +42,18 @@ router.get('/budget-plans', requireAuth, async (req: Request, res: Response) => 
 
 // POST /api/budget-plans
 router.post('/budget-plans', requireAuth, async (req: Request, res: Response) => {
-  const { name, timeframe, items } = req.body;
-  if (!name || !timeframe) {
-    res.status(400).json({ success: false, message: 'Name and timeframe are required.' });
+  const parsed = validatePlanBody(req.body ?? {}, false);
+  if (!parsed.ok) {
+    res.status(parsed.status).json({ success: false, message: parsed.message });
     return;
   }
+  const { name, timeframe, items } = parsed.value;
   try {
-    const result = await BudgetOrchestrator.createBudgetPlan({ name, timeframe, userId: req.userId as string, items });
+    if (!(await ownsAccounts(req.userId as string, itemAccountIds(items)))) {
+      res.status(404).json({ success: false, message: 'Account not found.' });
+      return;
+    }
+    const result = await BudgetOrchestrator.createBudgetPlan({ name: name as string, timeframe: timeframe as string, userId: req.userId as string, items });
     res.status(201).json(result);
   } catch (err) {
     return handleDbError(err, res, 'Failed to save the budget plan');
@@ -45,8 +63,17 @@ router.post('/budget-plans', requireAuth, async (req: Request, res: Response) =>
 // PUT /api/budget-plans/:id
 router.put('/budget-plans/:id', requireAuth, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
-  const { name, timeframe, items } = req.body;
+  const parsed = validatePlanBody(req.body ?? {}, true);
+  if (!parsed.ok) {
+    res.status(parsed.status).json({ success: false, message: parsed.message });
+    return;
+  }
+  const { name, timeframe, items } = parsed.value;
   try {
+    if (!(await ownsAccounts(req.userId as string, itemAccountIds(items)))) {
+      res.status(404).json({ success: false, message: 'Account not found.' });
+      return;
+    }
     const result = await BudgetOrchestrator.updateBudgetPlan(id, req.userId as string, { name, timeframe, items });
     if (!result.success) {
       res.status(404).json(result);
