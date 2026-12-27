@@ -38,13 +38,13 @@ In one database transaction (any error saves nothing and leaves the previous pla
    - The activation row is created, then the **whole list** goes through the ledger in one call (`applyLedgerChange`), so planned income can pay for planned expenses in any order, and `INSUFFICIENT_BALANCE` names the account. The transactions are then inserted together (`createMany`), each with the activation ID.
 3. All other plans become inactive, and this one is activated with its dates and `implementedAccountId`.
 
-Success messages: `Budget plan activated and transactions recorded.` or, with `execute: false` (no activation row, no transactions), `Budget plan activated. No transactions were recorded.` The period label comes from `timeframe.details.label`, then `Day X - Day Y`, then the recurrence name, then the plan name.
+Success messages: `Budget plan activated and transactions recorded.` or, with `execute: false` (no activation row, no transactions), `Budget plan activated. No transactions were recorded.` The period label comes from `timeframe.details.label` (POST and PUT refuse a label that is not text or contains a NUL, also when written as `\u0000`), then `Day X - Day Y`, then the recurrence name, then the plan name.
 
 The development fallback (database unreachable, outside production) builds the same entries and applies `computeBalances` to the in-memory accounts. It does not check overlapping periods.
 
 ## UI
 - Plan list with pagination. Create and edit use a large slider (`budget-plan-slider`) with item rows per type, categories, and accounts.
-- The activation dialog computes the end date from the plan's timeframe. Errors from the server show **inside** the dialog, which stays open, and the button is disabled while saving. The plan card button for an active plan reads "Activate for another period".
+- The activation dialog computes the end date from the plan's timeframe. **Period end rule (D-060):** the end date is at most the day before the same day of the next month, so a day 1 to 30 plan opened in February ends on 28 February and the March period (1 to 30 March) does not overlap it. Shorter periods are not changed. Errors from the server show **inside** the dialog, which stays open. While the request runs, the dialog cannot be closed (Cancel is disabled, Escape and a click outside do nothing) and the main button is disabled. The plan card button for an active plan reads "Activate for another period".
 - If the main request fails, the page shows a rose "We couldn't load your data." banner with a Try again button instead of totals and lists, never ₱0.00 or an empty state (`app-load-error`, N2).
 
 ## Architecture

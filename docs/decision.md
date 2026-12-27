@@ -540,3 +540,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Pass `server/.env` to the container; run the Angular dev server in Docker with live reload; keep Docker for the database only.
 - **Consequences:** A `server/.env` used without Docker needs `PORT=3334`, and port 3332 in any URL for the Docker database. The Docker web app needs a rebuild after a code change. Render and Vercel are not affected.
 - **Affected features:** [platform](features/platform.md)
+
+## D-060 — A plan period ends before the same day of the next month
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 3 review. A day 1 to 30 plan opened in February got an end date of 2 March, so the March period (1 to 30 March) overlapped it and was refused by the server (D-054).
+- **Decision:** The activation dialog caps the end date at the day before the same day of the next month, both when it opens and when the start date changes. The server overlap rule is unchanged.
+- **Alternatives:** Loosen the server overlap rule; let the person fix the dates by hand.
+- **Consequences:** February ends on 28 (or 29) February. Periods that were already shorter keep their dates.
+- **Affected features:** [budget plans](features/budget-plans.md)
