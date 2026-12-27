@@ -155,7 +155,7 @@ Then Marco's manual pass on a local database: create, edit and delete each type 
 ---
 
 ## E. Release steps (Marco)
-Choose a quiet time and stop using the app until step 7.
+Choose a quiet time and stop using the app until step 7. Do not add a credit card from a tab opened before the release: the old form saves debt as a positive number and the new API accepts it.
 
 1. Turn off automatic production deploys on Vercel, so the web app cannot go live before the API.
 2. Take the Supabase backup.
@@ -163,17 +163,13 @@ Choose a quiet time and stop using the app until step 7.
 4. Deploy the API. Render applies the migration on start. Wait until `/api/health` answers `ok` and Render shows the new commit as live.
 5. Correct each card in the Supabase SQL editor. The balance is **negative** for money owed: ₱5,000 owed is `-5000`.
 ```sql
-BEGIN;
 UPDATE "Account"
 SET "balance" = -5000.00, "updatedDate" = now()   -- minus what you owe
-WHERE "id" = '<card id>'
-  AND "type" = 'CREDIT'
+WHERE "id" = '<card id>' AND "type" = 'CREDIT'
   AND abs("balance" - (5000.00)) < 0.005          -- the balance stored now
 RETURNING "id", "name", "balance";
--- Exactly one row, with the right name and balance? Run COMMIT; Otherwise run ROLLBACK;
-COMMIT;
 ```
-Run it up to `RETURNING` first and check the row before `COMMIT`. If your editor does not keep a transaction open between runs, run only the `UPDATE`. Its conditions still protect other accounts. Do not use Edit Account for this: it records a false expense.
+One row means it worked. No rows means nothing changed: recheck the ID and the stored balance. To undo it, swap the two amounts and run it again. Do not use Edit Account for this: it records a false income or expense.
 
 6. Release the web app on Vercel.
 7. Reload every open tab, on every device. Check that card amounts and net worth match your statements.

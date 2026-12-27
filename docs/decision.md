@@ -486,3 +486,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Return the first record whatever the body says; create a second record; replace the first record.
 - **Consequences:** A retry with changed details needs an edit of the first record. Closing and reopening the form gives a new request ID.
 - **Affected features:** [transactions](features/transactions.md), [income](features/income.md), [expenses](features/expenses.md), [savings](features/savings.md)
+
+## D-053 — The account form sends only the balance the person last saw as `expectedBalance`
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 2 review round 2. The account form compared the typed balance and built `expectedBalance` from the page's balance, which reloads in the background. Bank showed 100 when the form opened, a reload changed it to 80, and a rename then sent balance 100 with `expectedBalance` 80. The API accepted it, so the balance went back to 100 with a false income record.
+- **Decision:** The form remembers the stored balance it was opened with (or last showed after a `BALANCE_CHANGED` reload) and uses only that for the "did the balance change" check and for `expectedBalance`. A balance that reloads in the background is never used. After `BALANCE_CHANGED` the form waits for the reloaded balance, then shows "Balance is now …" and uses it for the next save.
+- **Alternatives:** Freeze the page's balance while a form is open; make the server ignore a balance equal to the one the client saw; refuse every save after any reload.
+- **Consequences:** A save of a changed balance is refused with `BALANCE_CHANGED` if the account moved since the person last saw it, even when a reload already brought the new number to the page. A rename never moves money.
+- **Affected features:** [accounts](features/accounts.md)

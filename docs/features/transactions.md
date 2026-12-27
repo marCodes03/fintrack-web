@@ -24,7 +24,7 @@ Error bodies are `{ success: false, code, message }`. The web app shows `message
 | `type` | INCOME, EXPENSE, TRANSFER or SAVINGS. POST only | `Choose a valid transaction type.` |
 | `amount` | Number or numeric text, above 0, at most 2 decimals, at most 999,999,999.99 (`parseFloat` is not used: `"12abc"` is rejected) | `Enter an amount above 0, with up to 2 decimals.` |
 | `transferFee` | 0 or more, at most 2 decimals. Forced to 0 unless TRANSFER | `Enter a fee of 0 or more.` |
-| `description` | Trimmed, 1-200 characters, no NUL character (the same goes for category, account IDs and request IDs) | `Enter a title.` |
+| `description` | Trimmed, 1-200 characters, no NUL character (the same goes for category, account IDs and request IDs). A NUL in a PUT or DELETE `:id` gives 404 `NOT_FOUND`, and in a bulk-delete ID gives 400 `Invalid transaction IDs.` | `Enter a title.` |
 | `accountId` | Required | `Choose an account.` |
 | `toAccountId` | Required and different from `accountId` for TRANSFER and SAVINGS. Forced to null otherwise | `Choose two different accounts.` |
 | `expenseDate` | Empty, or a date that exists (`2026-02-31` is refused) | `Enter a valid date.` |
@@ -52,7 +52,7 @@ Amounts are handled in whole centavos.
 ## UI
 - Ledger page shows all types with filtering, sorting, pagination, multi-select, and bulk delete (with a confirm modal).
 - Create and edit use a slide-in panel (`transaction-slider`). Opening Edit loads every stored value (type, expense type, title, amount, category, accounts, fee, date), and the type select is disabled with the hint "The type can't change after saving." Dates use the person's own time zone (`toLocalDate`).
-- A form keeps what the person typed when a list reloads while it is open. Lists that arrive late only fill empty choices.
+- A form keeps what the person typed when a list reloads while it is open. Lists that arrive late only fill empty choices, and never while an edit form is open: a record with no account or no category keeps it blank, the form shows `Choose an account` or `Choose a category`, and a title edit is not blocked.
 - Account pickers show a card as `₱250.00 owed`. Editing a record on an archived account lists that account as `<name> (Archived)` for that record only.
 - New records get a `clientRequestId` (`crypto.randomUUID()`) when the form opens. It is kept across retries, renewed after a save, and sent only on POST. On `REQUEST_ID_REUSED` the form shows the message and the page reloads its list.
 - Account names come from all accounts, including archived ones; a removed account shows `Deleted account`. Pickers offer only active accounts.

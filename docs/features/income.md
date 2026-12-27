@@ -17,3 +17,4 @@ Track money coming in.
 ## Rules
 - Amount, description, and account are required in the UI.
 - Backend rules are in [transactions.md](transactions.md).
+- After a record on an archived account is edited, a new income starts on the first active account. A record with a blank category keeps it blank when edited.
