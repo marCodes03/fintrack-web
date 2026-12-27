@@ -117,6 +117,52 @@ describe('Activate-plan dialog (3.3)', () => {
     expect(text()).toContain('Budget plan activated and transactions recorded.');
   });
 
+  describe('closing while saving (Task 2)', () => {
+    const dialogEl = (fixture: any) => (fixture.nativeElement.ownerDocument as Document).querySelector('[aria-label="Implement budget plan"]') as HTMLElement;
+    const cancel = (fixture: any) => Array.from(dialogEl(fixture).querySelectorAll('button')).find(b => b.textContent?.trim() === 'Cancel') as HTMLButtonElement;
+    const scrim = (fixture: any) => dialogEl(fixture).previousElementSibling as HTMLElement;
+
+    it('Cancel, Escape and a click outside leave the dialog open while saving', () => {
+      const { fixture, page } = setup();
+      page.openImplementModal(plan);
+      fixture.detectChanges();
+      page.executeImplementPlan();
+      fixture.detectChanges();
+      expect(cancel(fixture).disabled).toBe(true);
+      cancel(fixture).click();
+      expect(page.isImplementModalOpen()).toBe(true);
+      dialogEl(fixture).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      page.closeImplementModal();
+      expect(page.isImplementModalOpen()).toBe(true);
+      scrim(fixture).click();
+      fixture.detectChanges();
+      expect(page.isImplementModalOpen()).toBe(true);
+    });
+
+    it('closes after a success', () => {
+      const { http, fixture, page, answerLoads } = setup();
+      page.openImplementModal(plan);
+      page.executeImplementPlan();
+      http.expectOne(r => r.method === 'POST').flush({ success: true, message: 'ok', data: plan });
+      answerLoads();
+      fixture.detectChanges();
+      expect(page.isImplementModalOpen()).toBe(false);
+    });
+
+    it('Cancel works again after an error', () => {
+      const { http, fixture, page } = setup();
+      page.openImplementModal(plan);
+      fixture.detectChanges();
+      page.executeImplementPlan();
+      http.expectOne(r => r.method === 'POST').flush({ success: false, code: 'PLAN_PERIOD_USED', message: 'used' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      expect(cancel(fixture).disabled).toBe(false);
+      cancel(fixture).click();
+      fixture.detectChanges();
+      expect(page.isImplementModalOpen()).toBe(false);
+    });
+  });
+
   it('the plan card says "Activate for another period" for an active plan', () => {
     const { fixture, page, text } = setup();
     page.budgetPlans.set([{ ...plan, isActive: true }]);

@@ -362,7 +362,7 @@
           class="flex-1 bg-accent-emerald hover:opacity-90 text-on-accent font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform] flex items-center justify-center space-x-1.5 disabled:opacity-50">
           <app-icon name="rocket"/><span>{{ implementSaving() ? 'Activating…' : (implementExecute ? 'Activate & Execute Plan' : 'Activate Plan Only') }}</span>
         </button>
-        <button type="button" (click)="closeImplementModal()" class="bg-surface-subtle hover:bg-border-subtle text-text-body font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform]">
+        <button type="button" (click)="closeImplementModal()" [disabled]="implementSaving()" class="bg-surface-subtle hover:bg-border-subtle text-text-body font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform] disabled:opacity-50">
           Cancel
         </button>
       </div>

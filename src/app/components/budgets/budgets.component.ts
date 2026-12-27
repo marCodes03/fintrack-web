@@ -319,6 +319,7 @@ export class BudgetsComponent implements OnInit {
   }
 
   closeImplementModal(): void {
+    if (this.implementSaving()) return; // the request is still running; closing now would hide its result
     this.isImplementModalOpen.set(false);
     this.implementPlanId.set(null);
     this.implementError.set(null);
