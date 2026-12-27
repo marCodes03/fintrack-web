@@ -119,6 +119,8 @@ erDiagram
     BUDGET_GOAL ||--|{ BUDGET_GOAL_GROUP : groups
 ```
 
+**Money storage (D-050).** Money columns stay `Float`. Only `ledger.service.ts` writes an account balance after the account exists: it does the math in whole centavos and stores the rounded result, so errors do not build up (ten entries of 0.10 give exactly 1.00). Every money input (accounts, transactions, plan items and fees, savings goal) is refused when it has more than 2 decimals. Decimal columns are for later, only if the app needs heavy totals in SQL or amounts above about 10 trillion pesos.
+
 ---
 
 

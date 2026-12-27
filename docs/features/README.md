@@ -22,6 +22,6 @@ One spec per feature, derived from the current code. Keep them in sync with the 
 - Response envelope: `{ success: boolean, data?, message? }`.
 - The user always comes from the session cookie (`requireAuth` sets `req.userId`), never from a `userId` in the query or body. Every query is limited to that user. D-006 is superseded by the cookie session (D-031).
 - Outside production, some routes fall back to the in-memory `mockStore.ts` when the database is unreachable (see D-004, D-046). [platform.md](platform.md) lists which.
-- Currency is PHP (₱). Money values are stored as `Float`.
+- Currency is PHP (₱). Money values are stored as `Float`, rounded to whole centavos on every write and refused when an input has more than 2 decimals (D-050).
 - Transaction types: `INCOME`, `EXPENSE`, `TRANSFER`, `SAVINGS`. Account types: `CASH`, `BANK`, `CREDIT`, `SAVINGS`, `E_WALLET`.
 - Frontend: Angular standalone components, Signals, Tailwind CSS 4. Side panels ("sliders") handle create and edit.

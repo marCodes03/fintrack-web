@@ -549,3 +549,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Loosen the server overlap rule; let the person fix the dates by hand.
 - **Consequences:** February ends on 28 (or 29) February. Periods that were already shorter keep their dates.
 - **Affected features:** [budget plans](features/budget-plans.md)
+
+## D-050 — Keep Float for money, rounded to centavos on every write through the ledger
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 4 (F13). Money columns are `Float`. Marco was asked to choose between keeping Float and adding Decimal columns, and chose to keep Float.
+- **Decision:** Money stays `Float`. Balances change only through the ledger service, which works in whole centavos and stores rounded values. Every money input is refused when it has more than 2 decimals. The savings goal now follows the same rule (400 `Enter a goal of 0 or more, with up to 2 decimals.`); Marco chose refusing over rounding.
+- **Alternatives:** Decimal columns (new columns, a data copy and double writes; Prisma sends Decimal as text, which would break the web app's sums); rounding the savings goal silently.
+- **Consequences:** Exact at this app's scale. Decimal can be added later if the app does heavy totals in SQL or handles amounts above about 10 trillion pesos. A savings goal already saved with extra decimals stays until edited.
+- **Affected features:** [savings](features/savings.md), [budget plans](features/budget-plans.md)
