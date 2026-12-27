@@ -24,6 +24,7 @@ model User {
   transactions Transaction[]
   categories   Category[]
   budgetPlans  BudgetPlan[]
+  budgetPlanActivations BudgetPlanActivation[]
   budgetGoal   BudgetGoal?
   reviews      Review[]
 }
@@ -67,7 +68,10 @@ model Transaction {
   toAccountId   String?   // Destination account (for TRANSFER type)
   toAccount     Account?  @relation("DestinationAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
   clientRequestId String?
+  budgetPlanActivationId String?
+  budgetPlanActivation   BudgetPlanActivation? @relation(fields: [budgetPlanActivationId], references: [id], onDelete: SetNull)
 
+  @@index([budgetPlanActivationId])
   @@unique([userId, clientRequestId])
   @@index([userId, date])
   @@index([userId, expenseDate])
@@ -102,6 +106,23 @@ model BudgetPlan {
   userId                String
   user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   items                 BudgetPlanItem[]
+  activations           BudgetPlanActivation[]
+}
+
+/// One run of a plan for a period. The transactions it created point back to it, so the same period cannot be run twice.
+model BudgetPlanActivation {
+  id           String        @id @default(uuid())
+  createdDate  DateTime      @default(now())
+  planName     String
+  startDate    DateTime
+  endDate      DateTime
+  budgetPlanId String?
+  budgetPlan   BudgetPlan?   @relation(fields: [budgetPlanId], references: [id], onDelete: SetNull)
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([budgetPlanId])
 }
 
 model BudgetPlanItem {
