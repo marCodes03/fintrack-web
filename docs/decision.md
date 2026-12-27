@@ -495,3 +495,39 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Freeze the page's balance while a form is open; make the server ignore a balance equal to the one the client saw; refuse every save after any reload.
 - **Consequences:** A save of a changed balance is refused with `BALANCE_CHANGED` if the account moved since the person last saw it, even when a reload already brought the new number to the page. A rename never moves money.
 - **Affected features:** [accounts](features/accounts.md)
+
+## D-054 — Plan activations are recorded, and a period can run once
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 3. Activating the same plan twice for the same dates doubled every transaction, and nothing recorded which transactions a run had created. D-042 decided that overlapping periods are refused; this entry says how.
+- **Decision:** A new `BudgetPlanActivation` row is created for each run that records transactions, and each of those transactions points to it (`budgetPlanActivationId`). A new run is refused with 409 `PLAN_PERIOD_USED` when an earlier activation of the same plan overlaps the dates and still has at least one transaction. Deleting those transactions frees the period. `execute: false` creates no row. The migration backfills old runs: it links transactions titled `BP(...)` on a plan's current start date to one activation of that plan. Deleting a plan keeps its activations and transactions.
+- **Alternatives:** Compare transaction titles and dates at run time; a unique index on (plan, dates); warn and allow.
+- **Consequences:** A plan stores only its latest dates, so periods run before the release are not protected, and plans of one user that share a start date are not linked (the match would be a guess). The backfill only adds a table and a column and fills them.
+- **Affected features:** [budget plans](features/budget-plans.md), [transactions](features/transactions.md)
+
+## D-055 — Activation locks the plans and reads the plan inside the transaction
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 3. The old activation read the plan before its transaction and updated accounts in item order, so two requests (or an activation and a transfer in the opposite direction) could deadlock, and a plan edited during an activation could be half-applied.
+- **Decision:** An activation locks all of the user's plans in id order (`FOR UPDATE`) first, then reads the plan and its items. Plan edit and delete take the same lock on their plan first. The whole entry list goes through the ledger in one call, so planned income can pay for planned expenses in any order, and the ledger locks accounts in id order. Transactions are inserted with `createMany` so a large plan stays inside the transaction time limit.
+- **Alternatives:** Optimistic version check on the plan; one ledger call per item; advisory locks.
+- **Consequences:** Two activations of one user queue. An edit or delete of a plan waits for a running activation of that user. The lock order is always plans, then accounts.
+- **Affected features:** [budget plans](features/budget-plans.md)
+
+## D-056 — Plan items are rounded to centavos, and unusable accounts are a plan problem
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 3. Old plan items may carry more than 2 decimals, and an item account may be archived, deleted or someone else's. The old code failed with a database error (N11).
+- **Decision:** Every amount and fee is rounded to whole centavos before the ledger call and the rounded values are stored. An item that rounds to 0 is skipped; a negative amount gives 400 `PLAN_ITEM_INVALID`. If the default account in the request is archived the answer stays 409 `ACCOUNT_ARCHIVED`. If an item's own account is archived, deleted or someone else's, or a transfer or savings item has no different destination, the answer is 400 `PLAN_ACCOUNT_UNAVAILABLE` with the message `Choose an account for "<item>" in this plan, then activate it again.` A transfer fee stays a separate EXPENSE in category `Transfer Fee`.
+- **Alternatives:** Skip unusable items; store unrounded values and let the ledger round; one error code for both cases.
+- **Consequences:** The person fixes the plan and tries again. Nothing is saved on any such error.
+- **Affected features:** [budget plans](features/budget-plans.md)
+
+## D-057 — Budget plan forms are checked on the server
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 3 (3.4). Bad item amounts silently became 0, any text was accepted as a timeframe, and item accounts were not checked against the user.
+- **Decision:** POST and PUT `/budget-plans` check the name (1-100 characters), that the timeframe is a JSON object as text, and each item: a valid type, a category, an amount of 0 or more with at most 2 decimals, an optional fee with the same rule, and accounts that belong to the user (archived ones allowed). PUT checks only the fields it sends. Messages: `Enter a plan name of 1 to 100 characters.`, `The plan timeframe is not valid.`, `The plan items are not valid.`, `Item <n>: choose Income, Expense, Savings or Transfer.`, `Item <n>: choose a category.`, `Item <n>: enter an amount of 0 or more, with up to 2 decimals.`, `Item <n>: enter a fee of 0 or more, with up to 2 decimals.`, and 404 `Account not found.`
+- **Alternatives:** Round bad amounts silently; check only on activation.
+- **Consequences:** An old page that sends an amount with 3 decimals now gets a message instead of a rounded plan.
+- **Affected features:** [budget plans](features/budget-plans.md)

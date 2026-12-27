@@ -63,6 +63,7 @@ erDiagram
         string userId FK
         string accountId FK
         string toAccountId FK
+        string budgetPlanActivationId FK
     }
     BUDGET_PLAN {
         string id PK
@@ -71,6 +72,14 @@ erDiagram
         DateTime startDate
         DateTime endDate
         boolean isActive
+        string userId FK
+    }
+    BUDGET_PLAN_ACTIVATION {
+        string id PK
+        string planName
+        DateTime startDate
+        DateTime endDate
+        string budgetPlanId FK
         string userId FK
     }
     BUDGET_PLAN_ITEM {
@@ -104,6 +113,9 @@ erDiagram
     USER ||--o| BUDGET_GOAL : sets
     USER ||--o{ REVIEW : writes
     BUDGET_PLAN ||--|{ BUDGET_PLAN_ITEM : contains
+    BUDGET_PLAN ||--o{ BUDGET_PLAN_ACTIVATION : runs
+    BUDGET_PLAN_ACTIVATION ||--o{ TRANSACTION : creates
+    USER ||--o{ BUDGET_PLAN_ACTIVATION : owns
     BUDGET_GOAL ||--|{ BUDGET_GOAL_GROUP : groups
 ```
 
@@ -120,7 +132,7 @@ Modular Express routers mount under `/api`:
 | `/api/accounts` | `accounts.routes.ts` | CRUD endpoints for User Accounts & Balances |
 | `/api/transactions`| `transactions.routes.ts`| Transaction logs, transfers, and savings records |
 | `/api/reviews` | `reviews.routes.ts` | User reviews and rating submissions |
-| `/api` | `budgets.routes.ts` | Budget Plans, implementation rules, and Goal group structures |
+| `/api` | `budgets.routes.ts` | Budget Plans, plan activation (through the ledger), and Goal group structures |
 | `/api/refs` | `reference.routes.ts` | Pre-seeded read-only lookup data (Categories, Account Types) |
 
 ---

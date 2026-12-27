@@ -40,7 +40,7 @@ Create with `npm run migrate:local -- archive_accounts_and_request_ids`. The SQL
 ### 2.3 Ledger service (F13, F14, N4)
 1. Create `server/src/services/ledger.service.ts` from `code-ledger.md`, **unchanged**. It was tested with 14 tests against PostgreSQL 16 and Prisma 6.19.3.
 2. Create `server/test/ledger.test.ts` from the same file.
-3. From now on, nothing else in `server/src` changes the balance of an existing account. The one exception until Phase 3 is plan activation, so add a check there now: if any account the plan would use is archived, answer 409 `ACCOUNT_ARCHIVED`.
+3. From now on, nothing else in `server/src` changes the balance of an existing account. The one exception until Phase 3 was plan activation (Phase 3 moved it into the ledger), so a check was added there: if any account the plan would use is archived, answer 409 `ACCOUNT_ARCHIVED`.
 
 Rules it applies:
 | Situation | Result |

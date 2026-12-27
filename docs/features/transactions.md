@@ -6,7 +6,7 @@
 The single ledger behind income, expenses, savings, and transfers. Every write keeps account balances in sync.
 
 ## Endpoints (`/api/transactions`)
-All money changes go through `server/src/services/ledger.service.ts`. Nothing else changes the balance of an existing account except plan activation (until Phase 3).
+All money changes go through `server/src/services/ledger.service.ts`. Nothing else changes the balance of an existing account, plan activation included. The development fallback (in-memory store) applies the same rules through `computeBalances`.
 
 | Method | Path | Rules | Errors |
 |---|---|---|---|
