@@ -269,7 +269,7 @@
                 <button type="button" (click)="openImplementModal(plan)"
                   class="w-full bg-accent-emerald/10 hover:bg-accent-emerald/20 text-accent-emerald border border-accent-emerald/20 font-bold py-2 px-3 rounded-xl text-xs transition-[color,background-color,border-color,opacity,transform] flex items-center justify-center space-x-1.5">
                   <app-icon name="rocket"/>
-                  <span>{{ plan.isActive ? 'Re-Implement Period' : 'Implement for Period' }}</span>
+                  <span>{{ plan.isActive ? 'Activate for another period' : 'Implement for Period' }}</span>
                 </button>
 
                 @if (plan.isActive) {
@@ -332,6 +332,10 @@
         </p>
       </div>
 
+      @if (implementError()) {
+        <div role="alert" animate.enter="banner-enter" class="p-3 rounded-xl bg-accent-rose/10 border border-accent-rose/25 text-accent-rose text-sm">{{ implementError() }}</div>
+      }
+
       <div class="space-y-3">
         <!-- Start Date -->
         <div>
@@ -354,9 +358,9 @@
       </div>
 
       <div class="flex items-center space-x-3 pt-2">
-        <button type="button" (click)="executeImplementPlan()" [disabled]="isLoading()"
+        <button type="button" (click)="executeImplementPlan()" [disabled]="implementSaving()"
           class="flex-1 bg-accent-emerald hover:opacity-90 text-on-accent font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform] flex items-center justify-center space-x-1.5 disabled:opacity-50">
-          <app-icon name="rocket"/><span>{{ implementExecute ? 'Activate & Execute Plan' : 'Activate Plan Only' }}</span>
+          <app-icon name="rocket"/><span>{{ implementSaving() ? 'Activating…' : (implementExecute ? 'Activate & Execute Plan' : 'Activate Plan Only') }}</span>
         </button>
         <button type="button" (click)="closeImplementModal()" class="bg-surface-subtle hover:bg-border-subtle text-text-body font-bold py-2.5 px-4 rounded-xl text-sm transition-[color,background-color,border-color,opacity,transform]">
           Cancel

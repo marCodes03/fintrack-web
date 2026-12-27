@@ -103,12 +103,13 @@ export class BudgetsComponent implements OnInit {
   // Implement Plan Modal state
   protected readonly isImplementModalOpen = signal<boolean>(false);
   protected readonly implementPlanId = signal<string | null>(null);
+  /** An error from activating a plan. It shows inside the dialog, because the page banner sits behind it. */
+  protected readonly implementError = signal<string | null>(null);
+  protected readonly implementSaving = signal<boolean>(false);
   protected readonly implementPlanName = signal<string>('');
   protected implementStartDate = toLocalDate();
   protected implementEndDate = toLocalDate(new Date(Date.now() + 14 * 86400000));
   protected implementAccountId = '';
-  protected implementExpenseAccountId = '';
-  protected implementSavingsAccountId = '';
   protected implementExecute = true;
 
   private implementPlanTimeframe: { startDay: number; endDay: number } | null = null;
@@ -245,6 +246,7 @@ export class BudgetsComponent implements OnInit {
   // Implementation Modal methods
   openImplementModal(plan: BudgetPlan): void {
     this.startDateError.set(null);
+    this.implementError.set(null);
     this.implementPlanId.set(plan.id);
     this.implementPlanName.set(plan.name);
     
@@ -278,8 +280,6 @@ export class BudgetsComponent implements OnInit {
 
     if (this.accounts().length > 0) {
       if (!this.implementAccountId) this.implementAccountId = this.accounts()[0].id;
-      if (!this.implementExpenseAccountId) this.implementExpenseAccountId = this.accounts()[0].id;
-      if (!this.implementSavingsAccountId) this.implementSavingsAccountId = this.accounts()[0].id;
     }
     this.isImplementModalOpen.set(true);
   }
@@ -314,6 +314,7 @@ export class BudgetsComponent implements OnInit {
   closeImplementModal(): void {
     this.isImplementModalOpen.set(false);
     this.implementPlanId.set(null);
+    this.implementError.set(null);
     this.implementExecute = true;
     this.implementPlanTimeframe = null;
   }
@@ -333,13 +334,14 @@ export class BudgetsComponent implements OnInit {
     }
 
     if (!this.implementEndDate) {
-      this.errorMessage.set('Could not calculate the end date for the plan. Please check the plan timeframe.');
+      this.implementError.set('Could not calculate the end date for the plan. Please check the plan timeframe.');
       return;
     }
 
     const defaultAccId = this.accounts().length > 0 ? this.accounts()[0].id : '';
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
+    if (this.implementSaving()) return;
+    this.implementSaving.set(true);
+    this.implementError.set(null);
 
     const payload = {
       startDate: this.implementStartDate,
@@ -350,17 +352,15 @@ export class BudgetsComponent implements OnInit {
 
     this.apiService.implementBudgetPlan(planId, payload).subscribe({
       next: (res) => {
-        this.isLoading.set(false);
-        const actionMsg = this.implementExecute ? 
-          'Actual transactions created for income, fixed expenses, and savings.' : 
-          'Plan applied/activated only (transactions were not executed).';
-        this.successMessage.set(`Your budget plan is now active for the period of ${this.implementStartDate} to ${this.implementEndDate}! ${actionMsg}`);
+        this.implementSaving.set(false);
+        this.successMessage.set(res.message);
         this.closeImplementModal();
         this.loadData();
       },
       error: (err) => {
-        this.isLoading.set(false);
-        this.errorMessage.set(err.error?.message || "Failed to activate the budget plan. Let's try that again.");
+        // The dialog stays open, so the person can fix the dates or the plan and try again.
+        this.implementSaving.set(false);
+        this.implementError.set(err.error?.message || "Failed to activate the budget plan. Let's try that again.");
       }
     });
   }

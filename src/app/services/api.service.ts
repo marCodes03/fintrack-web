@@ -152,7 +152,7 @@ export class ApiService {
     return this.http.get<{ success: boolean; data: BudgetPlan[] }>(`${this.baseUrl}/budget-plans`);
   }
 
-  implementBudgetPlan(planId: string, payload: { startDate: string; endDate: string; accountId: string; expenseAccountId?: string; savingsAccountId?: string }): Observable<{ success: boolean; message: string; data: BudgetPlan }> {
+  implementBudgetPlan(planId: string, payload: { startDate: string; endDate: string; accountId: string; execute?: boolean }): Observable<{ success: boolean; message: string; data: BudgetPlan }> {
     return this.http.post<{ success: boolean; message: string; data: BudgetPlan }>(`${this.baseUrl}/budget-plans/${planId}/implement`, payload);
   }
 
