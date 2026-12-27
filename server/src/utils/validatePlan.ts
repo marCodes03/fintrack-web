@@ -54,6 +54,9 @@ export function validatePlanBody(
     try {
       const parsed = JSON.parse(tf);
       if (parsed === null || typeof parsed !== 'object') return bad(TIMEFRAME_MSG);
+      // The label ends up in transaction descriptions, so it must be text without a NUL (also when written as \u0000 in the JSON).
+      const label = (parsed as { details?: { label?: unknown } }).details?.label;
+      if (label !== undefined && (typeof label !== 'string' || hasNul(label))) return bad(TIMEFRAME_MSG);
     } catch (_e) {
       return bad(TIMEFRAME_MSG);
     }

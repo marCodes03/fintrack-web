@@ -110,6 +110,10 @@ router.delete('/budget-plans/:id', requireAuth, async (req: Request, res: Respon
 // Budget Plan Deactivation
 router.put('/budget-plans/:id/deactivate', requireAuth, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
+  if (id.includes('\u0000')) {
+    res.status(404).json({ success: false, message: 'Budget plan not found' });
+    return;
+  }
   try {
     const existing = await prisma.budgetPlan.findUnique({ where: { id } });
     if (!existing || existing.userId !== req.userId) {

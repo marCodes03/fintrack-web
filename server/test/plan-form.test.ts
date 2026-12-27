@@ -36,6 +36,8 @@ describe.each([['POST', (b: object) => post(b)], ['PUT', async (b: object) => {
     ['an amount with 3 decimals', { items: [item({ amount: 10.005 })] }, 'Item 1: enter an amount of 0 or more, with up to 2 decimals.'],
     ['an amount that is missing', { items: [item({ amount: undefined })] }, 'Item 1: enter an amount of 0 or more, with up to 2 decimals.'],
     ['a fee that is negative', { items: [item({ type: 'TRANSFER', transferFee: -2 })] }, 'Item 1: enter a fee of 0 or more, with up to 2 decimals.'],
+    ['a timeframe label that is not text', { timeframe: JSON.stringify({ details: { label: 5 } }) }, 'The plan timeframe is not valid.'],
+    ['a timeframe label with a NUL written as \\u0000', { timeframe: '{"details":{"label":"a\\u0000b"}}' }, 'The plan timeframe is not valid.'],
     ['items that are not a list', { items: 'rent' }, 'The plan items are not valid.'],
   ])('refuses %s', async (_l, patch: any, message) => {
     const res = await send(valid(patch));
@@ -43,7 +45,19 @@ describe.each([['POST', (b: object) => post(b)], ['PUT', async (b: object) => {
   });
 });
 
+describe('deactivate', () => {
+  it('a NUL character in the plan id answers 404, not 500', async () => {
+    const res = await request(app).put('/api/budget-plans/ab%00cd/deactivate').set('Cookie', user.cookie).set(CSRF_HEADERS);
+    expect([res.status, res.body.message]).toEqual([404, 'Budget plan not found']);
+  });
+});
+
 describe('what is saved', () => {
+  it('a normal label and a plan with no label are saved', async () => {
+    expect((await post(valid({ timeframe: JSON.stringify({ details: { label: 'Day 1 - Day 15', startDay: 1, endDay: 15 } }) }))).status).toBe(201);
+    expect((await post(valid({ timeframe: JSON.stringify({ details: { startDay: 1, endDay: 15 } }) }))).status).toBe(201);
+  });
+
   it('saves a valid plan with amounts of 0 and blank accounts, trimming the name', async () => {
     const res = await post(valid({ name: '  My plan  ', items: [item({ amount: 0 }), item({ type: 'INCOME', categoryName: 'Pay', amount: '1500.50', accountId: '', transferFee: null })] }));
     expect(res.status).toBe(201);
