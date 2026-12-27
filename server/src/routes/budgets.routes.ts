@@ -9,6 +9,9 @@ import {
   handleDbError
 } from '../mockStore';
 import { BudgetOrchestrator } from '../services/budget.orchestrator';
+import { activateBudgetPlan, buildPlanEntries, deleteBudgetPlanInDb, periodLabel } from '../execution/budget.execution';
+import { LedgerAccount, LedgerError, computeBalances } from '../services/ledger.service';
+import { readDate } from '../utils/validateEntry';
 import { requireAuth } from '../middleware/auth.middleware';
 import { canUseMockFallback } from '../utils/dbErrors';
 
@@ -59,12 +62,11 @@ router.put('/budget-plans/:id', requireAuth, async (req: Request, res: Response)
 router.delete('/budget-plans/:id', requireAuth, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
   try {
-    const existing = await prisma.budgetPlan.findUnique({ where: { id } });
-    if (!existing || existing.userId !== req.userId) {
+    // The plan row is locked first, so a delete waits for an activation that is running.
+    if (!(await deleteBudgetPlanInDb(id, req.userId as string))) {
       res.status(404).json({ success: false, message: 'Budget plan not found.' });
       return;
     }
-    await prisma.budgetPlan.delete({ where: { id } });
     res.json({ success: true, message: 'Budget plan deleted.' });
   } catch (err) {
     if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to delete the budget plan');
@@ -189,331 +191,84 @@ router.put('/budget-goals', requireAuth, async (req: Request, res: Response) => 
   }
 });
 
-// Implement/Activate Budget Plan for a Period (Transaction Generation Engine)
+// Activate a budget plan for a period and record its transactions (all or nothing, through the ledger).
 router.post('/budget-plans/:id/implement', requireAuth, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
-  const { startDate, endDate, accountId, expenseAccountId, savingsAccountId, execute } = req.body;
+  const userId = req.userId as string;
+  const { startDate: rawStart, endDate: rawEnd, accountId, execute: rawExecute } = req.body ?? {};
+  const execute = rawExecute !== false;
 
-  if (!startDate || !endDate || !accountId) {
-    res.status(400).json({ success: false, message: 'Start date, end date, and account are required to implement a budget plan.' });
+  const startDate = readDate(rawStart);
+  const endDate = readDate(rawEnd);
+  if (!startDate || !endDate || endDate < startDate) {
+    res.status(400).json({ success: false, message: 'Choose a valid start and end date.' });
+    return;
+  }
+  if (typeof accountId !== 'string' || accountId === '') {
+    res.status(400).json({ success: false, message: 'Choose an account.' });
+    return;
+  }
+  if (id.includes('\u0000')) {
+    res.status(404).json({ success: false, code: 'PLAN_NOT_FOUND', message: 'Budget plan not found.' });
+    return;
+  }
+  if (accountId.includes('\u0000')) {
+    res.status(404).json({ success: false, code: 'ACCOUNT_NOT_FOUND', message: 'Account not found.' });
     return;
   }
 
-  const expAccId = expenseAccountId || accountId;
-  const savAccId = savingsAccountId || accountId;
+  const message = execute
+    ? 'Budget plan activated and transactions recorded.'
+    : 'Budget plan activated. No transactions were recorded.';
 
   try {
-    const plan = await prisma.budgetPlan.findUnique({
-      where: { id },
-      include: { items: true }
-    });
+    const plan = await activateBudgetPlan(userId, id, { startDate, endDate, accountId, execute });
+    res.json({ success: true, message, data: plan });
+  } catch (err) {
+    if (err instanceof LedgerError) {
+      res.status(err.status).json({ success: false, code: err.code, message: err.message });
+      return;
+    }
+    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to activate the budget plan');
 
+    // Development fallback (database unreachable): the same entries and the same balance rules, in memory.
+    const plan = mockBudgetPlans.find(p => p.id === id && p.userId === userId);
     if (!plan) {
-      res.status(404).json({ success: false, message: 'Budget plan not found.' });
+      res.status(404).json({ success: false, code: 'PLAN_NOT_FOUND', message: 'Budget plan not found.' });
       return;
     }
-
-    if (plan.userId !== req.userId) {
-      res.status(404).json({ success: false, message: 'Budget plan not found.' });
-      return;
-    }
-    const targetUserId = req.userId as string;
-
-    // Referenced accounts must belong to the authenticated user
-    // Request-supplied accounts must exist and be owned.
-    const requestAccountIds = [...new Set([accountId, expenseAccountId, savingsAccountId].filter(Boolean) as string[])];
-    const ownedRequestCount = await prisma.account.count({ where: { id: { in: requestAccountIds }, userId: targetUserId } });
-    if (ownedRequestCount !== requestAccountIds.length) {
-      res.status(404).json({ success: false, message: 'Account not found.' });
-      return;
-    }
-    // Plan-item accounts: tolerate deleted accounts, but reject any that belong to another user.
-    const itemAccountIds = [...new Set(plan.items.flatMap(i => [i.accountId, i.toAccountId]).filter(Boolean) as string[])];
-    const foreignItemCount = await prisma.account.count({ where: { id: { in: itemAccountIds }, userId: { not: targetUserId } } });
-    if (foreignItemCount > 0) {
-      res.status(404).json({ success: false, message: 'Account not found.' });
-      return;
-    }
-    // Archived accounts cannot take part in new money movements (D-043).
-    const archived = await prisma.account.findFirst({
-      where: { id: { in: [...requestAccountIds, ...itemAccountIds] }, userId: targetUserId, archivedAt: { not: null } },
-      select: { name: true }
-    });
-    if (archived) {
-      res.status(409).json({ success: false, code: 'ACCOUNT_ARCHIVED', message: `${archived.name} is archived. Restore it first, then try again.` });
-      return;
-    }
-
-    let timePeriod = plan.name || `${startDate} - ${endDate}`;
-    if (plan.timeframe) {
-      try {
-        const parsed = JSON.parse(plan.timeframe);
-        if (parsed.details?.label) {
-          timePeriod = parsed.details.label;
-        } else if (parsed.details?.startDay && parsed.details?.endDay) {
-          timePeriod = `Day ${parsed.details.startDay} - Day ${parsed.details.endDay}`;
-        } else if (parsed.recurrence === 'BI_MONTHLY') timePeriod = 'Bi-Monthly';
-        else if (parsed.recurrence === 'MONTHLY') timePeriod = 'Monthly (Day 1 - 30)';
-        else if (parsed.recurrence === 'WEEKLY') timePeriod = 'Weekly';
-        else if (parsed.recurrence === 'YEARLY') timePeriod = 'Yearly';
-      } catch (_e) {}
-    }
-
-    const result = await prisma.$transaction(async (tx) => {
-      // Deactivate other active budget plans for user
-      await tx.budgetPlan.updateMany({
-        where: { userId: targetUserId, NOT: { id } },
-        data: { isActive: false }
-      });
-
-      // Update current plan as active
-      const updatedPlan = await tx.budgetPlan.update({
-        where: { id },
-        data: {
-          isActive: true,
-          startDate: new Date(startDate),
-          endDate: new Date(endDate),
-          implementedAccountId: accountId
-        },
-        include: { items: true }
-      });
-
-      if (execute !== false) {
-        // Process each item in the budget plan using its individual assigned accountId and toAccountId
-        for (const item of plan.items) {
-          const titleFormatted = `BP(${timePeriod}): ${item.categoryName}`;
-          const targetAccId = item.accountId || accountId;
-          const destAccId = item.toAccountId || accountId;
-
-          if (item.type === 'INCOME') {
-            await tx.transaction.create({
-              data: {
-                description: titleFormatted,
-                amount: item.amount,
-                type: 'INCOME',
-                expenseType: 'FIXED',
-                category: item.categoryName,
-                accountId: targetAccId,
-                date: new Date(startDate),
-                userId: targetUserId
-              }
-            });
-            await tx.account.update({
-              where: { id: targetAccId },
-              data: { balance: { increment: item.amount } }
-            });
-          } else if (item.type === 'TRANSFER') {
-            const fee = (item as any).transferFee || 0;
-            await tx.transaction.create({
-              data: {
-                description: titleFormatted,
-                amount: item.amount,
-                type: 'TRANSFER',
-                category: 'Transfer',
-                accountId: targetAccId,
-                toAccountId: destAccId,
-                date: new Date(startDate),
-                userId: targetUserId
-              }
-            });
-            await tx.account.update({
-              where: { id: targetAccId },
-              data: { balance: { decrement: item.amount } }
-            });
-            await tx.account.update({
-              where: { id: destAccId },
-              data: { balance: { increment: item.amount } }
-            });
-            // If transfer fee > 0, record it as a separate EXPENSE transaction
-            if (fee > 0) {
-              await tx.transaction.create({
-                data: {
-                  description: `BP(${timePeriod}): Transfer Fee — ${item.categoryName}`,
-                  amount: fee,
-                  type: 'EXPENSE',
-                  expenseType: 'FIXED',
-                  category: 'Transfer Fee',
-                  accountId: targetAccId,
-                  date: new Date(startDate),
-                  userId: targetUserId
-                }
-              });
-              await tx.account.update({
-                where: { id: targetAccId },
-                data: { balance: { decrement: fee } }
-              });
-            }
-          } else if (item.type === 'SAVINGS') {
-            const fee = (item as any).transferFee || 0;
-            await tx.transaction.create({
-              data: {
-                description: titleFormatted,
-                amount: item.amount,
-                type: 'SAVINGS',
-                category: item.categoryName,
-                accountId: targetAccId,
-                toAccountId: destAccId,
-                date: new Date(startDate),
-                userId: targetUserId
-              }
-            });
-            await tx.account.update({
-              where: { id: targetAccId },
-              data: { balance: { decrement: item.amount } }
-            });
-            await tx.account.update({
-              where: { id: destAccId },
-              data: { balance: { increment: item.amount } }
-            });
-            // If transfer fee > 0, record it as a separate EXPENSE transaction
-            if (fee > 0) {
-              await tx.transaction.create({
-                data: {
-                  description: `BP(${timePeriod}): Transfer Fee — ${item.categoryName}`,
-                  amount: fee,
-                  type: 'EXPENSE',
-                  expenseType: 'FIXED',
-                  category: 'Transfer Fee',
-                  accountId: targetAccId,
-                  date: new Date(startDate),
-                  userId: targetUserId
-                }
-              });
-              await tx.account.update({
-                where: { id: targetAccId },
-                data: { balance: { decrement: fee } }
-              });
-            }
-          } else if (item.type === 'EXPENSE') {
-            await tx.transaction.create({
-              data: {
-                description: titleFormatted,
-                amount: item.amount,
-                type: 'EXPENSE',
-                expenseType: 'FIXED',
-                category: item.categoryName,
-                accountId: targetAccId,
-                date: new Date(startDate),
-                userId: targetUserId
-              }
-            });
-            await tx.account.update({
-              where: { id: targetAccId },
-              data: { balance: { decrement: item.amount } }
-            });
-          }
+    try {
+      const own = mockAccounts.filter(a => a.userId === userId);
+      const dflt = own.find(a => a.id === accountId);
+      if (!dflt) throw new LedgerError(404, 'ACCOUNT_NOT_FOUND', 'Account not found.');
+      if (dflt.archivedAt) throw new LedgerError(409, 'ACCOUNT_ARCHIVED', `${dflt.name} is archived. Restore it first, then try again.`);
+      if (execute) {
+        const entries = buildPlanEntries(plan.items || [], {
+          label: periodLabel(plan.name, plan.timeframe, startDate, endDate), defaultAccountId: accountId,
+          isUsable: aid => own.some(a => a.id === aid && !a.archivedAt)
+        });
+        const next = computeBalances(own as LedgerAccount[], [], entries);
+        next.forEach((balance, aid) => { own.find(a => a.id === aid)!.balance = balance; });
+        for (const e of entries) {
+          mockTransactions.unshift({ id: `tx-mock-${Date.now()}-${Math.random()}`, ...e, transferFee: 0, date: startDate.toISOString(), userId });
         }
       }
-
-      return updatedPlan;
-    });
-
-    res.json({ success: true, message: 'Budget plan activated and actual transactions recorded!', data: result });
-  } catch (err: any) {
-    if (!canUseMockFallback(err)) return handleDbError(err, res, 'Failed to implement budget plan');
-    const plan = mockBudgetPlans.find(p => p.id === id && p.userId === req.userId);
-    if (plan) {
-      let timePeriod = plan.name || `${startDate} - ${endDate}`;
-      if (plan.timeframe) {
-        try {
-          const parsed = JSON.parse(plan.timeframe);
-          if (parsed.details?.label) {
-            timePeriod = parsed.details.label;
-          } else if (parsed.details?.startDay && parsed.details?.endDay) {
-            timePeriod = `Day ${parsed.details.startDay} - Day ${parsed.details.endDay}`;
-          } else if (parsed.recurrence === 'BI_MONTHLY') timePeriod = 'Bi-Monthly';
-          else if (parsed.recurrence === 'MONTHLY') timePeriod = 'Monthly (Day 1 - 30)';
-          else if (parsed.recurrence === 'WEEKLY') timePeriod = 'Weekly';
-          else if (parsed.recurrence === 'YEARLY') timePeriod = 'Yearly';
-        } catch (_e) {}
-      }
-
-      mockBudgetPlans.forEach(p => { if (p.userId === plan.userId) p.isActive = false; });
+      mockBudgetPlans.forEach(p => { if (p.userId === userId) p.isActive = false; });
       plan.isActive = true;
-      plan.startDate = startDate;
-      plan.endDate = endDate;
+      plan.startDate = startDate.toISOString();
+      plan.endDate = endDate.toISOString();
       plan.implementedAccountId = accountId;
-
-      for (const item of (plan.items || [])) {
-        const titleFormatted = `BP(${timePeriod}): ${item.categoryName}`;
-        const targetAccId = item.accountId || accountId;
-        const destAccId = item.toAccountId || accountId;
-
-        if (item.type === 'INCOME') {
-          const newTx = {
-            id: `tx-mock-${Date.now()}-${Math.random()}`,
-            description: titleFormatted,
-            amount: item.amount,
-            type: 'INCOME',
-            expenseType: 'FIXED',
-            category: item.categoryName,
-            accountId: targetAccId,
-            date: new Date(startDate).toISOString(),
-            userId: plan.userId
-          };
-          mockTransactions.unshift(newTx);
-          const acc = mockAccounts.find(a => a.id === targetAccId);
-          if (acc) acc.balance += item.amount;
-        } else if (item.type === 'TRANSFER' || item.type === 'SAVINGS') {
-          const fee = item.transferFee || 0;
-          const newTx = {
-            id: `tx-mock-${Date.now()}-${Math.random()}`,
-            description: titleFormatted,
-            amount: item.amount,
-            type: item.type,
-            category: item.categoryName,
-            accountId: targetAccId,
-            toAccountId: destAccId,
-            date: new Date(startDate).toISOString(),
-            userId: plan.userId
-          };
-          mockTransactions.unshift(newTx);
-          const srcAcc = mockAccounts.find((a: any) => a.id === targetAccId);
-          const destAcc = mockAccounts.find((a: any) => a.id === destAccId);
-          if (srcAcc) srcAcc.balance -= item.amount;
-          if (destAcc) destAcc.balance += item.amount;
-          // If transfer fee > 0, record it as a separate EXPENSE transaction
-          if (fee > 0) {
-            const feeTx = {
-              id: `tx-mock-${Date.now()}-${Math.random()}`,
-              description: `BP(${timePeriod}): Transfer Fee — ${item.categoryName}`,
-              amount: fee,
-              type: 'EXPENSE',
-              expenseType: 'FIXED',
-              category: 'Transfer Fee',
-              accountId: targetAccId,
-              date: new Date(startDate).toISOString(),
-              userId: plan.userId
-            };
-            mockTransactions.unshift(feeTx);
-            if (srcAcc) srcAcc.balance -= fee;
-          }
-        } else if (item.type === 'EXPENSE') {
-          const newTx = {
-            id: `tx-mock-${Date.now()}-${Math.random()}`,
-            description: titleFormatted,
-            amount: item.amount,
-            type: 'EXPENSE',
-            expenseType: 'FIXED',
-            category: item.categoryName,
-            accountId: targetAccId,
-            date: new Date(startDate).toISOString(),
-            userId: plan.userId
-          };
-          mockTransactions.unshift(newTx);
-          const acc = mockAccounts.find(a => a.id === targetAccId);
-          if (acc) acc.balance -= item.amount;
-        }
+      res.json({ success: true, message, data: plan });
+    } catch (mockErr) {
+      if (mockErr instanceof LedgerError) {
+        res.status(mockErr.status).json({ success: false, code: mockErr.code, message: mockErr.message });
+        return;
       }
-
-      res.json({ success: true, message: 'Budget plan activated and actual transactions recorded!', data: plan });
-      return;
+      throw mockErr;
     }
-    handleDbError(err, res, 'Failed to implement budget plan');
   }
 });
 
-// Savings Goal Endpoints
 router.get('/user/savings-goal', requireAuth, async (req: Request, res: Response) => {
   const userId = req.userId as string;
   try {

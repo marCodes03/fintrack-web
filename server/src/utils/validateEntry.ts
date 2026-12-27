@@ -63,7 +63,7 @@ function readTitle(raw: unknown): string | null {
   return t.length >= 1 && t.length <= 200 ? t : null;
 }
 
-function readDate(raw: unknown): Date | null | undefined {
+export function readDate(raw: unknown): Date | null | undefined {
   if (isBlank(raw)) return null;
   if (typeof raw !== 'string') return undefined;
   if (!/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(raw)) return undefined;
