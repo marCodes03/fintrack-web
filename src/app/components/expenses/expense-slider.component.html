@@ -48,6 +48,9 @@
         <div>
           <label for="expense-slider-f3" class="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1">Expense Category *</label>
           <select id="expense-slider-f3" [attr.aria-invalid]="fieldErrors()['f3'] ? 'true' : null" [attr.aria-describedby]="fieldErrors()['f3'] ? 'expense-slider-f3-err' : null" [(ngModel)]="localCategory" class="w-full bg-input-bg border border-input-border rounded-xl px-3 py-2.5 text-input-text focus:outline-none focus:border-accent-emerald text-base">
+            @if (isEditMode && !localCategory) {
+              <option value="">Choose a category</option>
+            }
             @for (cat of categories; track cat.id) {
               <option [value]="cat.name">{{ cat.name }}</option>
             } @empty {

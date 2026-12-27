@@ -151,7 +151,8 @@ export class TransactionSliderComponent implements OnChanges {
   }
 
   updateDefaultCategory(): void {
-    if (this.localCategory) return;
+    // An edited record keeps its category, even a blank one.
+    if (this.localCategory || this.isEditMode) return;
     if (this.localType === 'INCOME' && this.incomeCategories().length > 0) {
       this.localCategory = this.incomeCategories()[0].name;
     } else if (this.localType === 'EXPENSE' && this.expenseCategories().length > 0) {

@@ -12,6 +12,12 @@ const router = Router();
 router.use(requireAuth);
 
 const MAX_BULK_DELETE = 500;
+
+/** Postgres refuses text with a NUL character, which would surface as a 500. */
+const hasNul = (s: string): boolean => s.includes('\u0000');
+const notFound = (res: Response): void => {
+  res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Transaction not found.' });
+};
 const UNLINKED_MESSAGE =
   "This record is linked to a deleted account, so its amount and accounts can't be changed and it can't be deleted.";
 
@@ -113,6 +119,7 @@ function requireCurrentClient(req: Request, res: Response, next: NextFunction): 
 router.put('/:id', requireCurrentClient, async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
   const userId = req.userId as string;
+  if (hasNul(id)) { notFound(res); return; }
   const body: Record<string, unknown> = req.body ?? {};
 
   try {
@@ -184,6 +191,7 @@ router.put('/:id', requireCurrentClient, async (req: Request, res: Response) => 
 router.delete('/:id', async (req: Request, res: Response) => {
   const id = req.params['id'] as string;
   const userId = req.userId as string;
+  if (hasNul(id)) { notFound(res); return; }
 
   try {
     const { deletedIds } = await deleteEntries(prisma, userId, [id]);
@@ -215,7 +223,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.post('/bulk-delete', async (req: Request, res: Response) => {
   const userId = req.userId as string;
   const { ids } = req.body ?? {};
-  if (!Array.isArray(ids) || ids.length === 0 || ids.some(i => typeof i !== 'string' || i === '')) {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.some(i => typeof i !== 'string' || i === '' || hasNul(i))) {
     res.status(400).json({ success: false, message: 'Invalid transaction IDs.' });
     return;
   }

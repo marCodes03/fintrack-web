@@ -267,7 +267,8 @@ export class SavingsComponent implements OnInit {
           this.allAccounts.set(res.data);
           const active = res.data.filter(a => !a.archivedAt);
           this.accounts.set(active);
-          if (active.length > 0 && !this.accountId) {
+          // While an edit form is open the record keeps its own account, even none.
+          if (active.length > 0 && !this.accountId && !(this.isSliderOpen() && this.isEditMode())) {
             this.accountId = active[0].id;
           }
         }
@@ -280,7 +281,7 @@ export class SavingsComponent implements OnInit {
         if (res.success) {
           const active = res.data.filter(c => c.isActive);
           this.savingsCategories.set(active);
-          if (!this.category && active.length > 0) {
+          if (!this.category && active.length > 0 && !(this.isSliderOpen() && this.isEditMode())) {
             this.category = active[0].name;
           }
         }

@@ -72,7 +72,8 @@ export class SavingsSliderComponent implements OnChanges {
     if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
     this.localDescription = this.description;
     this.localAmount = this.amount;
-    this.localCategory = this.category || (this.savingsCategories().length > 0 ? this.savingsCategories()[0].name : '');
+    // An edited record keeps its category, even a blank one.
+    this.localCategory = this.isEditMode ? this.category : (this.category || (this.savingsCategories().length > 0 ? this.savingsCategories()[0].name : ''));
     // An edited record keeps exactly the accounts it has, even none: never swap in the first account.
     this.localAccountId = this.isEditMode ? this.accountId : (this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : ''));
     this.localToAccountId = this.isEditMode
@@ -92,7 +93,7 @@ export class SavingsSliderComponent implements OnChanges {
         if (res.success) {
           const active = res.data.filter(c => c.isActive);
           this.savingsCategories.set(active);
-          if (!this.localCategory && active.length > 0) {
+          if (!this.localCategory && active.length > 0 && !this.isEditMode) {
             this.localCategory = active[0].name;
           }
         }
@@ -104,7 +105,7 @@ export class SavingsSliderComponent implements OnChanges {
     const errors: Record<string, string> = {};
     if (!this.localDescription) errors['f1'] = 'Enter a title.';
     if (!this.localAmount) errors['f2'] = 'Enter an amount above 0.';
-    if (!this.localCategory) errors['f3'] = 'Choose a category.';
+    if (!this.localCategory && !(this.isEditMode && !this.category)) errors['f3'] = 'Choose a category.';
     // An edit that keeps the stored accounts (even none) is not asked to choose again: the server checks what changed.
     const accountsUnchanged = this.isEditMode && this.localAccountId === this.accountId && this.localToAccountId === this.toAccountId;
     if (!accountsUnchanged) {

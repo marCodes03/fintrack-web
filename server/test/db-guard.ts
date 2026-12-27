@@ -15,7 +15,7 @@ export function assertLocalTestDb(url: string): void {
   if (parsed.searchParams.has('host') || parsed.searchParams.has('hostaddr')) {
     throw new Error('Refusing to run tests: the database URL has a host or hostaddr parameter.');
   }
-  if (!dbName.endsWith('_test')) {
+  if (!/^\w+_test$/.test(dbName)) {
     throw new Error(`Refusing to run tests: database name "${dbName}" does not end in _test.`);
   }
 }

@@ -249,7 +249,8 @@ export class TransactionsComponent implements OnInit {
           this.allAccounts.set(res.data);
           const active = res.data.filter(a => !a.archivedAt);
           this.accounts.set(active);
-          if (active.length > 0 && !this.accountId) {
+          // While an edit form is open the record keeps its own account, even none.
+          if (active.length > 0 && !this.accountId && !(this.isSliderOpen() && this.isEditMode())) {
             this.accountId = active[0].id;
             if (active.length > 1 && !this.toAccountId) {
               this.toAccountId = active[1].id;

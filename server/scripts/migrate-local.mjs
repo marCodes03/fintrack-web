@@ -28,7 +28,7 @@ if (shadow.searchParams.has('host') || shadow.searchParams.has('hostaddr')) {
 }
 // Prisma resets the shadow database, so only a database made for this may be used.
 const shadowName = decodeURIComponent(shadow.pathname.replace(/^\//, ''));
-if (!shadowName.endsWith('_migrations')) {
+if (!/^\w+_migrations$/.test(shadowName)) {
   console.error(`Refusing to run: shadow database "${shadowName}" does not end in _migrations.`);
   process.exit(1);
 }

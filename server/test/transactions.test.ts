@@ -277,3 +277,19 @@ describe('small validation fixes (B)', () => {
     }
   });
 });
+
+describe('NUL characters in IDs (Task 2.5)', () => {
+  it('PUT and DELETE with a NUL in the :id give 404 NOT_FOUND, not 500', async () => {
+    const p = await put(user, 'a%00b', { description: 'x' });
+    expect([p.status, p.body.code]).toEqual([404, 'NOT_FOUND']);
+    const d = await del(user, 'a%00b');
+    expect([d.status, d.body.code]).toEqual([404, 'NOT_FOUND']);
+  });
+
+  it('bulk-delete with a NUL in an ID gives 400 and deletes nothing', async () => {
+    const t = (await post(user, expense())).body.data;
+    const res = await bulk(user, [t.id, 'a\u0000b']);
+    expect([res.status, res.body.message]).toEqual([400, 'Invalid transaction IDs.']);
+    expect(await prisma.transaction.count()).toBe(1);
+  });
+});

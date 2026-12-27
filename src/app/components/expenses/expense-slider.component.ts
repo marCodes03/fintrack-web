@@ -74,7 +74,8 @@ export class ExpenseSliderComponent implements OnChanges {
     if ((changes['isOpen']?.currentValue === true || !this.requestId) && !this.isEditMode) this.requestId = newRequestId();
     this.localDescription = this.description;
     this.localAmount = this.amount;
-    this.localCategory = this.category || (this.categories.length > 0 ? this.categories[0].name : '');
+    // An edited record keeps its category, even a blank one.
+    this.localCategory = this.isEditMode ? this.category : (this.category || (this.categories.length > 0 ? this.categories[0].name : ''));
     // An edited record keeps exactly the account it has, even none: never swap in the first account.
     this.localAccountId = this.isEditMode ? this.accountId : (this.accountId || (this.accounts.length > 0 ? this.accounts[0].id : ''));
     this.localExpenseType = this.expenseType;
@@ -87,7 +88,7 @@ export class ExpenseSliderComponent implements OnChanges {
     const errors: Record<string, string> = {};
     if (!this.localDescription) errors['f1'] = 'Enter a title.';
     if (!this.localAmount) errors['f2'] = 'Enter an amount above 0.';
-    if (!this.localCategory) errors['f3'] = 'Choose a category.';
+    if (!this.localCategory && !(this.isEditMode && !this.category)) errors['f3'] = 'Choose a category.';
     if (!this.localAccountId && !(this.isEditMode && !this.accountId)) errors['f4'] = 'Choose the account you paid from.';
     if (Object.keys(errors).length) {
       this.showFieldErrors(errors);

@@ -233,7 +233,8 @@ export class ExpensesComponent implements OnInit {
           this.allAccounts.set(res.data);
           const active = res.data.filter(a => !a.archivedAt);
           this.accounts.set(active);
-          if (active.length > 0 && !this.accountId) {
+          // While an edit form is open the record keeps its own account, even none.
+          if (active.length > 0 && !this.accountId && !(this.isSliderOpen() && this.isEditMode())) {
             this.accountId = active[0].id;
           }
         }
@@ -245,7 +246,7 @@ export class ExpensesComponent implements OnInit {
       next: (res) => {
         if (res.success) {
           this.expenseCategories.set(res.data.filter(c => c.isActive));
-          if (!this.category && res.data.length > 0) {
+          if (!this.category && res.data.length > 0 && !(this.isSliderOpen() && this.isEditMode())) {
             this.category = res.data[0].name;
           }
         }
@@ -394,6 +395,8 @@ export class ExpensesComponent implements OnInit {
     this.category = this.expenseCategories().length > 0 ? this.expenseCategories()[0].name : '';
     this.expenseType = 'VARIABLE';
     this.expenseDate = toLocalDate();
+    // Never keep the account of the record that was just edited: it may be archived.
+    this.accountId = this.accounts().length > 0 ? this.accounts()[0].id : '';
   }
 
   openResetModal(): void {
