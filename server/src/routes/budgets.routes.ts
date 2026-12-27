@@ -11,7 +11,7 @@ import {
 import { BudgetOrchestrator } from '../services/budget.orchestrator';
 import { activateBudgetPlan, buildPlanEntries, deleteBudgetPlanInDb, periodLabel } from '../execution/budget.execution';
 import { LedgerAccount, LedgerError, computeBalances } from '../services/ledger.service';
-import { readDate } from '../utils/validateEntry';
+import { readDate, readMoney } from '../utils/validateEntry';
 import { itemAccountIds, validatePlanBody } from '../utils/validatePlan';
 import { requireAuth } from '../middleware/auth.middleware';
 import { canUseMockFallback } from '../utils/dbErrors';
@@ -317,6 +317,10 @@ router.put('/user/savings-goal', requireAuth, async (req: Request, res: Response
   const userId = req.userId as string;
   if (typeof monthlySavingsGoal !== 'number' || !Number.isFinite(monthlySavingsGoal) || monthlySavingsGoal < 0) {
     res.status(400).json({ success: false, message: 'Enter a goal of 0 or more.' });
+    return;
+  }
+  if (readMoney(monthlySavingsGoal) === null) {
+    res.status(400).json({ success: false, message: 'Enter a goal of 0 or more, with up to 2 decimals.' });
     return;
   }
   const numericGoal = monthlySavingsGoal;

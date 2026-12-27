@@ -204,6 +204,13 @@ describe('PUT /api/user/savings-goal', () => {
     },
   );
 
+  it.each([['3 decimals', 100.456], ['tiny fraction', 0.001]])('refuses %s and saves nothing', async (_l, value) => {
+    await prisma.user.update({ where: { id: user.id }, data: { monthlySavingsGoal: 700 } });
+    const res = await request(app).put('/api/user/savings-goal').set('Cookie', user.cookie).set(CSRF_HEADERS).send({ monthlySavingsGoal: value });
+    expect([res.status, res.body.message]).toEqual([400, 'Enter a goal of 0 or more, with up to 2 decimals.']);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).monthlySavingsGoal).toBe(700);
+  });
+
   it('accepts 0 and a positive number', async () => {
     for (const v of [0, 2500.5]) {
       const res = await request(app).put('/api/user/savings-goal').set('Cookie', user.cookie).set(CSRF_HEADERS).send({ monthlySavingsGoal: v });

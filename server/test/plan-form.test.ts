@@ -35,6 +35,7 @@ describe.each([['POST', (b: object) => post(b)], ['PUT', async (b: object) => {
     ['a negative amount', { items: [item({ amount: -1 })] }, 'Item 1: enter an amount of 0 or more, with up to 2 decimals.'],
     ['an amount with 3 decimals', { items: [item({ amount: 10.005 })] }, 'Item 1: enter an amount of 0 or more, with up to 2 decimals.'],
     ['an amount that is missing', { items: [item({ amount: undefined })] }, 'Item 1: enter an amount of 0 or more, with up to 2 decimals.'],
+    ['a fee with 3 decimals', { items: [item({ type: 'TRANSFER', transferFee: 1.005 })] }, 'Item 1: enter a fee of 0 or more, with up to 2 decimals.'],
     ['a fee that is negative', { items: [item({ type: 'TRANSFER', transferFee: -2 })] }, 'Item 1: enter a fee of 0 or more, with up to 2 decimals.'],
     ['a timeframe label that is not text', { timeframe: JSON.stringify({ details: { label: 5 } }) }, 'The plan timeframe is not valid.'],
     ['a timeframe label with a NUL written as \\u0000', { timeframe: '{"details":{"label":"a\\u0000b"}}' }, 'The plan timeframe is not valid.'],
