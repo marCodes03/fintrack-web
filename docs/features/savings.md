@@ -10,7 +10,7 @@ Record savings deposits and track progress toward a monthly savings target.
 | Method | Path | Rules | Errors |
 |---|---|---|---|
 | GET | `/api/user/savings-goal` | Returns the signed-in user's `monthlySavingsGoal` (0 if unset) | 401 not signed in |
-| PUT | `/api/user/savings-goal` | Body `{ monthlySavingsGoal }`, a number of 0 or more. | 400 `Enter a goal of 0 or more.`, or `Enter a goal of 0 or more, with up to 2 decimals.` (D-050); 401 not signed in |
+| PUT | `/api/user/savings-goal` | Body `{ monthlySavingsGoal }`, a number of 0 or more, at most 999,999,999.99 (D-061), with up to 2 decimals (D-050). | 400 `Enter a goal of 0 or more.` (also when there is no body), `Enter a goal of 999,999,999.99 or less.`, or `Enter a goal of 0 or more, with up to 2 decimals.`; 401 not signed in |
 
 Savings entries use `POST /api/transactions` with `type = SAVINGS` ([transactions.md](transactions.md)).
 

@@ -95,7 +95,9 @@ Ask: keep `Float` with centavo rounding (recommended), or add Decimal columns. L
 SELECT 'Account' AS source, "id", "balance" AS value FROM "Account" WHERE "balance" <> round("balance"::numeric, 2)::float8
 UNION ALL SELECT 'Transaction', "id", "amount" FROM "Transaction" WHERE "amount" <> round("amount"::numeric, 2)::float8
 UNION ALL SELECT 'Transaction fee', "id", "transferFee" FROM "Transaction" WHERE "transferFee" <> round("transferFee"::numeric, 2)::float8
-UNION ALL SELECT 'Plan item', "id", "amount" FROM "BudgetPlanItem" WHERE "amount" <> round("amount"::numeric, 2)::float8;
+UNION ALL SELECT 'Plan item', "id", "amount" FROM "BudgetPlanItem" WHERE "amount" <> round("amount"::numeric, 2)::float8
+UNION ALL SELECT 'Plan item fee', "id", "transferFee" FROM "BudgetPlanItem" WHERE "transferFee" <> round("transferFee"::numeric, 2)::float8
+UNION ALL SELECT 'Savings goal', "id", "monthlySavingsGoal" FROM "User" WHERE "monthlySavingsGoal" <> round("monthlySavingsGoal"::numeric, 2)::float8;
 ```
 No rows: nothing to do. Rows found: show Marco the values. Each account is corrected the next time it is used. Change stored data only if he approves the exact list.
 

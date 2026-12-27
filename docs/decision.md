@@ -558,3 +558,12 @@ Append-only record of every decision made in FinTrack. Required by `AGENTS.md` (
 - **Alternatives:** Decimal columns (new columns, a data copy and double writes; Prisma sends Decimal as text, which would break the web app's sums); rounding the savings goal silently.
 - **Consequences:** Exact at this app's scale. Decimal can be added later if the app does heavy totals in SQL or handles amounts above about 10 trillion pesos. A savings goal already saved with extra decimals stays until edited.
 - **Affected features:** [savings](features/savings.md), [budget plans](features/budget-plans.md)
+
+## D-061 — The savings goal has the same maximum as other amounts
+- **Date:** 2026-12-27
+- **Status:** Accepted
+- **Context:** Phase 4 review. A goal of 1,000,000,000 was refused with the message about decimals, which is wrong and confusing. Other money inputs already stop at 999,999,999.99.
+- **Decision:** `PUT /user/savings-goal` refuses a goal above 999,999,999.99 with 400 `Enter a goal of 999,999,999.99 or less.`, checked before the decimals check. A request with no body answers 400 `Enter a goal of 0 or more.` instead of 500.
+- **Alternatives:** No maximum for the goal; a different maximum.
+- **Consequences:** One maximum for all money inputs.
+- **Affected features:** [savings](features/savings.md)
