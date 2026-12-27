@@ -112,7 +112,14 @@ export class AccountSliderComponent implements OnChanges {
           this.errorMessage.set(err.error?.message || "Failed to save account details. Let's try that again.");
           // The balance moved since the form opened: reload the accounts so the next try starts from the real number.
           if (err.error?.code === 'BALANCE_CHANGED') {
-            this.awaitingReload = true;
+            if (this.balance !== null && Math.round(this.balance * 100) !== Math.round((this.seenBalance ?? 0) * 100)) {
+              // The page already holds a newer balance than the one the person saw: show it now.
+              // Waiting would hang, because a reload with the same value changes no input.
+              this.seenBalance = this.balance;
+              this.balanceMoved.set(true);
+            } else {
+              this.awaitingReload = true;
+            }
             this.stale.emit();
           }
         }

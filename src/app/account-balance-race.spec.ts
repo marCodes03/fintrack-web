@@ -61,6 +61,22 @@ describe('Account form and a balance that reloads in the background', () => {
     expect(http.expectOne(r => r.method === 'PUT').request.body).toEqual({ name: 'Bank', type: 'BANK', balance: 500, expectedBalance: 100 });
   });
 
+  it('when the page already holds the newer balance, BALANCE_CHANGED shows it at once and the next save uses it', () => {
+    const { http, fixture, page, slider, loads } = editWhileReloadArrives(); // form opened on 100, page now holds 80
+    slider().localBalance = 500;
+    slider().onSubmit();
+    http.expectOne(r => r.method === 'PUT').flush({ success: false, code: 'BALANCE_CHANGED', message: 'Moved.' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Balance is now');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('80.00');
+    // The reload that follows brings the same 80: no input changes, and nothing may hang.
+    loads().forEach(r => r.flush({ success: true, data: [acc('bank', 'Bank', 80), acc('old', 'Old', 0)] }));
+    fixture.detectChanges();
+    expect(page.balance).toBe(80);
+    slider().onSubmit();
+    expect(http.expectOne(r => r.method === 'PUT').request.body).toEqual({ name: 'Bank', type: 'BANK', balance: 500, expectedBalance: 80 });
+  });
+
   describe('after BALANCE_CHANGED', () => {
     function conflict() {
       const ctx = setup();
